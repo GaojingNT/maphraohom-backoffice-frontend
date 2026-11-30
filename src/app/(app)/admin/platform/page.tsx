@@ -32,9 +32,7 @@ export default async function PlatformListPage() {
                 <PlatformLogo platform={platform} size={40} />
                 <span className="mk-menurow__t">
                   <b className="truncate">{platform.name}</b>
-                  <small>
-                    {platform.code} · ลำดับ {platform.sortOrder}
-                  </small>
+                  <small>แก้ไขชื่อและโลโก้</small>
                 </span>
                 {!platform.isActive && (
                   <span className="mk-badge mk-badge--noslip">ปิดใช้งาน</span>
