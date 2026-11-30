@@ -85,6 +85,13 @@ export interface PlatformType {
   logoUrl: string;
 }
 
+// A platform as the settings page manages it (GET /platform-types?all=true) —
+// includes inactive ones and the sort order.
+export interface AdminPlatformType extends PlatformType {
+  sortOrder: number;
+  isActive: boolean;
+}
+
 // Shape returned by GET /bills/{id} — see responses.BillDetailResponse.
 export interface Bill {
   id: number;
