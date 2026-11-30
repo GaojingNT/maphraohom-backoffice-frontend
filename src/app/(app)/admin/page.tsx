@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   ChevronRight,
   LogOut,
+  ShoppingBag,
   Store as StoreIcon,
   UserRound,
 } from "lucide-react";
@@ -46,6 +47,16 @@ export default async function AdminPage() {
             <span className="mk-menurow__t">
               <b>จัดการร้านค้า</b>
               <small>ชื่อ โลโก้ ที่อยู่ เบอร์โทร ของแต่ละร้าน</small>
+            </span>
+            <ChevronRight className="mk-billrow__chev" />
+          </Link>
+          <Link href="/admin/platform" className="mk-menurow">
+            <span className="mk-menurow__ic">
+              <ShoppingBag />
+            </span>
+            <span className="mk-menurow__t">
+              <b>จัดการแพลตฟอร์ม</b>
+              <small>เพิ่ม แก้ไข ลบ ช่องทางขาย เช่น Facebook TikTok</small>
             </span>
             <ChevronRight className="mk-billrow__chev" />
           </Link>
