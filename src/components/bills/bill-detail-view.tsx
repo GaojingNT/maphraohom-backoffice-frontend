@@ -57,7 +57,29 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export default function BillDetailView({ bill: initialBill }: { bill: Bill }) {
+// What the viewer may see/do here — agents don't see store or platform;
+// a cancelled bill can't be edited or deleted.
+export interface BillDetailViewOptions {
+  showStore: boolean;
+  showPlatform: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
+const FULL_VIEW: BillDetailViewOptions = {
+  showStore: true,
+  showPlatform: true,
+  canEdit: true,
+  canDelete: true,
+};
+
+export default function BillDetailView({
+  bill: initialBill,
+  view = FULL_VIEW,
+}: {
+  bill: Bill;
+  view?: BillDetailViewOptions;
+}) {
   const router = useRouter();
   const { showToast } = useToast();
   const [bill, setBill] = useState(initialBill);
@@ -84,6 +106,11 @@ export default function BillDetailView({ bill: initialBill }: { bill: Bill }) {
   const printHref = `/bills/export/receipt?ids=${bill.id}`;
   const creatorName = bill.createdBy
     ? [bill.createdBy.firstName, bill.createdBy.lastName]
+        .filter(Boolean)
+        .join(" ")
+    : "";
+  const deleterName = bill.deletedBy
+    ? [bill.deletedBy.firstName, bill.deletedBy.lastName]
         .filter(Boolean)
         .join(" ")
     : "";
@@ -200,11 +227,19 @@ export default function BillDetailView({ bill: initialBill }: { bill: Bill }) {
 
   const docRows: { label: string; value: string }[] = [
     { label: "รหัสบิล", value: `#${bill.id}` },
-    { label: "ร้าน", value: bill.storeName || "—" },
+    ...(view.showStore ? [{ label: "ร้าน", value: bill.storeName || "—" }] : []),
     { label: "สร้างเมื่อ", value: formatDateFull(bill.createdAt) },
     ...(creatorName ? [{ label: "ออกโดย", value: creatorName }] : []),
     ...(bill.editedAt
       ? [{ label: "แก้ไขล่าสุด", value: formatDateFull(bill.editedAt) }]
+      : []),
+    ...(bill.deletedAt
+      ? [
+          {
+            label: "ยกเลิกเมื่อ",
+            value: `${formatDateFull(bill.deletedAt)}${deleterName ? ` · โดย ${deleterName}` : ""}`,
+          },
+        ]
       : []),
   ];
 
@@ -223,13 +258,15 @@ export default function BillDetailView({ bill: initialBill }: { bill: Bill }) {
           กลับ
         </button>
         <div className="flex items-center gap-2">
-          <Link
-            href={`/bills/${bill.id}/edit`}
-            className="mk-btn mk-btn--outline"
-          >
-            <Pencil />
-            แก้ไข
-          </Link>
+          {view.canEdit && (
+            <Link
+              href={`/bills/${bill.id}/edit`}
+              className="mk-btn mk-btn--outline"
+            >
+              <Pencil />
+              แก้ไข
+            </Link>
+          )}
           <div ref={menuRef} className="relative">
             <button
               type="button"
@@ -269,19 +306,23 @@ export default function BillDetailView({ bill: initialBill }: { bill: Bill }) {
                     ดูสลิปเต็มจอ
                   </button>
                 )}
-                <div className="my-1 h-px bg-line" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setConfirmDeleteOpen(true);
-                  }}
-                  className="mk-btn mk-btn--danger-ghost mk-btn--block justify-start!"
-                >
-                  <Trash2 />
-                  ลบบิลนี้
-                </button>
+                {view.canDelete && (
+                  <>
+                    <div className="my-1 h-px bg-line" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setConfirmDeleteOpen(true);
+                      }}
+                      className="mk-btn mk-btn--danger-ghost mk-btn--block justify-start!"
+                    >
+                      <Trash2 />
+                      ลบบิลนี้
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -305,6 +346,12 @@ export default function BillDetailView({ bill: initialBill }: { bill: Bill }) {
           </div>
           <h2 className="mk-h2 mt-0.5">{bill.customerName}</h2>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {bill.deletedAt && (
+              <span className="mk-badge bg-error-100! text-error!">
+                <Trash2 />
+                ยกเลิกแล้ว
+              </span>
+            )}
             {slips.length > 0 ? (
               <span className="mk-badge bg-receipt-100! text-receipt-600!">
                 <Check strokeWidth={3} />
@@ -316,14 +363,15 @@ export default function BillDetailView({ bill: initialBill }: { bill: Bill }) {
                 ยังไม่มีสลิป
               </span>
             )}
-            {bill.platformType && (
+            {view.showPlatform && bill.platformType && (
               <span className="mk-badge bg-white/70!">
                 <PlatformLogo platform={bill.platformType} size={16} />
                 {bill.platformType.name}
               </span>
             )}
-            {bill.storeName && (
+            {view.showStore && bill.storeName && (
               <span className="mk-badge bg-white/70!">
+
                 <StoreIcon />
                 {bill.storeName}
               </span>

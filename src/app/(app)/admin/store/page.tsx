@@ -2,8 +2,11 @@ import Link from "next/link";
 import { ChevronRight, Store as StoreIcon } from "lucide-react";
 import { getStores } from "@/lib/api/stores";
 import TopBar, { PageHeading } from "@/components/ui/top-bar";
+import { requireAnyPermission } from "@/lib/auth/access";
+import { PERM } from "@/lib/permissions";
 
 export default async function StoreListPage() {
+  await requireAnyPermission(PERM.storeManage);
   const stores = await getStores();
 
   return (

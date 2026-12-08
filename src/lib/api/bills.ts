@@ -47,11 +47,20 @@ async function throwApiError(res: Response, fallback: string): Promise<never> {
 // storeId narrows the fetch server-side (GET /bills?storeId=), so one
 // store's list is complete even when all stores together pass
 // LIST_FETCH_LIMIT. The list's other filters still run client-side.
+// createdBy ("issued by") and deleted ("only" = cancelled bills) are
+// honoured by the backend only for users allowed them; the backend also
+// limits agents to their own bills whatever is sent.
 export async function getBills(
-  filter: { storeId?: number | null } = {},
+  filter: {
+    storeId?: number | null;
+    createdBy?: number | null;
+    deleted?: "only" | null;
+  } = {},
 ): Promise<BillListItem[]> {
   const params = new URLSearchParams({ limit: String(LIST_FETCH_LIMIT) });
   if (filter.storeId != null) params.set("storeId", String(filter.storeId));
+  if (filter.createdBy != null) params.set("createdBy", String(filter.createdBy));
+  if (filter.deleted) params.set("deleted", filter.deleted);
   const res = await apiFetch(`/bills?${params.toString()}`, {
     cache: "no-store",
   });
