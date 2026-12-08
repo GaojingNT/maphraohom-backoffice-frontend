@@ -113,10 +113,15 @@ interface PendingSlip {
 
 let slipKeySeq = 0;
 
+// Rows added after load take keys from this counter. The rows the form
+// starts with get fixed keys instead ("init0", …): the counter lives once
+// per JS runtime, so the server render and the browser's hydration would
+// otherwise number them differently and the row ids (item-iN-…) wouldn't
+// match — a hydration warning.
 let itemKeySeq = 0;
-function createFormItem(): FormItem {
+function createFormItem(key?: string): FormItem {
   return {
-    key: `i${itemKeySeq++}`,
+    key: key ?? `i${itemKeySeq++}`,
     productId: null,
     typedName: "",
     unit: COMMON_UNITS[0],
@@ -241,15 +246,15 @@ export default function BillFormView({
   const [autoFilled, setAutoFilled] = useState(false);
   const [items, setItems] = useState<FormItem[]>(() =>
     editingBill
-      ? editingBill.items.map((it) => ({
-          key: `i${itemKeySeq++}`,
+      ? editingBill.items.map((it, idx) => ({
+          key: `init${idx}`,
           productId: it.productId,
           typedName: it.productName,
           unit: it.unit,
           quantity: it.quantity,
           price: it.price,
         }))
-      : [createFormItem()],
+      : [createFormItem("init0")],
   );
   const [customerName, setCustomerName] = useState(
     editingBill?.customerName ?? "",
@@ -731,7 +736,9 @@ export default function BillFormView({
           เลขเล่มและเลขที่ ระบบออกให้อัตโนมัติ — กรอกราคาต่อหน่วยเองทุกรายการ
         </p>
 
-        {/* Store (+ created-at on create) */}
+        {/* Store (+ created-at on create). Skipped when nothing would be in
+            it: editing a bill whose store and platform are locked (agents). */}
+        {(!isEditing || !lockStore || (!isPayment && platformOptions.length > 0)) && (
         <div className="mk-card mk-card__pad">
           {!isEditing && (
             <div className="mk-field">
@@ -817,6 +824,7 @@ export default function BillFormView({
             </div>
           )}
         </div>
+        )}
 
         {/* Party — before the items, the same order as on the paper bill */}
         <h2 className="mk-title mt-6 mb-2">{config.partyLabel}</h2>

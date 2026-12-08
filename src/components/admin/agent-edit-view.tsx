@@ -208,6 +208,7 @@ export default function AgentEditView({
               <input
                 type="checkbox"
                 checked={isActive}
+                aria-label="เปิดใช้งานตัวแทน"
                 onChange={(e) => setIsActive(e.target.checked)}
                 className="h-5 w-5"
               />
