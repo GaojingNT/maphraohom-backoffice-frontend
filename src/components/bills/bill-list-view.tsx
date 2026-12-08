@@ -24,7 +24,7 @@ import {
 import { formatBaht } from "@/lib/format";
 import { toNumber } from "@/lib/money";
 import { BILL_TYPE_CONFIG, type BillType } from "@/lib/bill-type";
-import type { BillListItem, PlatformType, Store } from "@/lib/types";
+import type { Agent, BillListItem, PlatformType, Store } from "@/lib/types";
 import { Sheet } from "@/components/ui/overlay";
 import BillTypeSheet from "@/components/bills/bill-type-sheet";
 import PlatformLogo from "@/components/bills/platform-logo";
@@ -126,24 +126,60 @@ export interface BillListFilter {
   mode: FilterMode;
   period: string | null;
   storeId: number | null;
+  // "Issued by" filter (admin) — applied by the server fetch (?createdBy=).
+  createdBy?: number | null;
+  // Listing cancelled bills (?deleted=only).
+  deleted?: boolean;
+}
+
+// What the viewer may see here. Agents: no store, platform or bill type
+// (they only issue receipts), only their own bills (the backend's doing).
+export interface BillListViewOptions {
+  showStore: boolean;
+  showPlatform: boolean;
+  showType: boolean;
+  canViewDeleted: boolean;
+  // "Issued by" name on each row (users who can filter by it).
+  showCreator?: boolean;
+}
+
+const FULL_VIEW: BillListViewOptions = {
+  showStore: true,
+  showPlatform: true,
+  showType: true,
+  canViewDeleted: false,
+};
+
+function personName(p: { firstName: string; lastName: string }) {
+  return [p.firstName, p.lastName].filter(Boolean).join(" ");
 }
 
 export default function BillListView({
   bills,
   stores,
   platforms = [],
+  agents = [],
   initialFilter,
+  view = FULL_VIEW,
 }: {
   bills: BillListItem[];
   stores: Store[];
   platforms?: PlatformType[];
+  // Agents for the "issued by" chips — empty hides them.
+  agents?: Agent[];
   initialFilter?: BillListFilter;
+  view?: BillListViewOptions;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [now] = useState(() => Date.now());
   const [page, setPage] = useState(1);
-  const [typeTab, setTypeTab] = useState<TypeTab>("all");
+  // Without a type choice every bill is a receipt — the tabs are hidden.
+  const [typeTab, setTypeTab] = useState<TypeTab>(
+    view.showType ? "all" : "receipt",
+  );
+  const createdBy = initialFilter?.createdBy ?? null;
+  const deletedMode = !!initialFilter?.deleted;
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   // Payment bills have no platform — the filter is hidden and ignored there.
   const showPlatformFilter = platforms.length > 0 && typeTab !== "payment";
@@ -282,12 +318,31 @@ export default function BillListView({
     });
   }
 
+  // ?createdBy= / ?deleted= — server-side filters, like ?store=.
+  function setUrlParam(key: string, value: string | null) {
+    setFilterPeriod(null);
+    resetPage();
+    const params = new URLSearchParams(searchParams.toString());
+    if (value == null) params.delete(key);
+    else params.set(key, value);
+    const query = params.toString();
+    startTransition(() => {
+      setStoreLoading(true);
+      router.push(query ? `/?${query}` : "/", { scroll: false });
+    });
+  }
+
+  function openCreate() {
+    if (view.showType) setTypeSheetOpen(true);
+    else router.push("/create?type=receipt");
+  }
+
   function clearEverything() {
     setSearch("");
     setSearchOpen(false);
     setFilterMode("all");
     setFilterPeriod(null);
-    setTypeTab("all");
+    setTypeTab(view.showType ? "all" : "receipt");
     setPlatformFilter("all");
     setPage(1);
     if (storeId != null) selectStore(null);
@@ -344,7 +399,7 @@ export default function BillListView({
       <div className="mk-header">
         <div>
           <div className="mk-eyebrow">มะพร้าวหอม · Backoffice</div>
-          <h1 className="mk-h1">บิลทั้งหมด</h1>
+          <h1 className="mk-h1">{deletedMode ? "บิลที่ยกเลิก" : "บิลทั้งหมด"}</h1>
         </div>
         <div className="flex items-center gap-2">
           <div className="mk-counter">
@@ -402,7 +457,27 @@ export default function BillListView({
       )}
 
       <div className="flex flex-col gap-2 px-4">
+        {view.canViewDeleted && (
+          <div className="mk-seg" role="group" aria-label="สถานะบิล">
+            <button
+              type="button"
+              aria-pressed={!deletedMode}
+              onClick={() => deletedMode && setUrlParam("deleted", null)}
+            >
+              บิลปกติ
+            </button>
+            <button
+              type="button"
+              aria-pressed={deletedMode}
+              onClick={() => !deletedMode && setUrlParam("deleted", "only")}
+            >
+              บิลที่ยกเลิก
+            </button>
+          </div>
+        )}
+
         {/* Type tabs */}
+        {view.showType && (
         <div className="mk-seg" role="group" aria-label="ประเภทบิล">
           {(["all", "receipt", "payment"] as TypeTab[]).map((key) => (
             <button
@@ -420,6 +495,7 @@ export default function BillListView({
             </button>
           ))}
         </div>
+        )}
 
         {/* Summary — always computed from the filtered rows */}
         {typeTab === "all" ? (
@@ -581,6 +657,35 @@ export default function BillListView({
           </div>
         )}
 
+        {agents.length > 0 && (
+          <div
+            className="mk-storechips mt-2"
+            role="group"
+            aria-label="กรองตามผู้ออกบิล"
+          >
+            <button
+              type="button"
+              className="mk-chip mk-chip--sm"
+              aria-pressed={createdBy == null}
+              onClick={() => setUrlParam("createdBy", null)}
+            >
+              ออกโดยทุกคน
+            </button>
+            {agents.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className="mk-chip mk-chip--sm"
+                aria-pressed={createdBy === a.id}
+                onClick={() => setUrlParam("createdBy", String(a.id))}
+              >
+                {personName(a)}
+                {!a.isActive && " (ปิดใช้งาน)"}
+              </button>
+            ))}
+          </div>
+        )}
+
         {showPlatformFilter && (
           <div
             className="mk-storechips mt-2"
@@ -655,16 +760,20 @@ export default function BillListView({
               <div className="mk-empty__ic">
                 <Inbox />
               </div>
-              <h3>ยังไม่มีบิล</h3>
-              <p>เริ่มออกบิลแรกของร้านได้จากปุ่มด้านล่าง</p>
-              <button
-                type="button"
-                className="mk-btn mk-btn--primary"
-                onClick={() => setTypeSheetOpen(true)}
-              >
-                <Plus />
-                สร้างบิล
-              </button>
+              <h3>{deletedMode ? "ไม่มีบิลที่ยกเลิก" : "ยังไม่มีบิล"}</h3>
+              {!deletedMode && (
+                <>
+                  <p>เริ่มออกบิลแรกได้จากปุ่มด้านล่าง</p>
+                  <button
+                    type="button"
+                    className="mk-btn mk-btn--primary"
+                    onClick={openCreate}
+                  >
+                    <Plus />
+                    สร้างบิล
+                  </button>
+                </>
+              )}
             </div>
           </div>
         ) : slice.length === 0 ? (
@@ -700,6 +809,7 @@ export default function BillListView({
                       selectMode={selectMode}
                       selected={!!selected[bill.id]}
                       onToggle={() => toggleSelected(bill)}
+                      view={view}
                     />
                   ))}
                 </div>
@@ -867,11 +977,13 @@ function BillRow({
   selectMode,
   selected,
   onToggle,
+  view,
 }: {
   bill: BillListItem;
   selectMode: boolean;
   selected: boolean;
   onToggle: () => void;
+  view: BillListViewOptions;
 }) {
   const config = BILL_TYPE_CONFIG[bill.type];
   const Arrow = bill.type === "receipt" ? ArrowDown : ArrowUp;
@@ -891,8 +1003,13 @@ function BillRow({
       <span className="mk-billrow__main">
         <span className="mk-billrow__badges">
           <span className="mk-badge mk-badge--type">
-            {config.title} #{bill.receiptNo}
+            {view.showType ? `${config.title} ` : ""}#{bill.receiptNo}
           </span>
+          {bill.deletedAt && (
+            <span className="mk-badge bg-error-100! text-error!">
+              ยกเลิก{bill.deletedBy ? ` · ${personName(bill.deletedBy)}` : ""}
+            </span>
+          )}
           {!bill.hasSlip && (
             <span className="mk-badge mk-badge--noslip">
               <Paperclip />
@@ -901,14 +1018,18 @@ function BillRow({
           )}
         </span>
         <span className="mk-billrow__name flex items-center gap-1.5">
-          {bill.platformType && (
+          {view.showPlatform && bill.platformType && (
             <PlatformLogo platform={bill.platformType} size={20} />
           )}
           <span className="min-w-0 truncate">{bill.customerName}</span>
         </span>
         <span className="mk-billrow__addr block">
-          {bill.storeName ? `${bill.storeName} · ` : ""}
+          {view.showStore && bill.storeName ? `${bill.storeName} · ` : ""}
+          {view.showCreator && bill.createdBy
+            ? `${personName(bill.createdBy)} · `
+            : ""}
           {bill.customerAddress}
+
         </span>
       </span>
       <span className="mk-billrow__right">

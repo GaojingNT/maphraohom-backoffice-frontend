@@ -188,12 +188,18 @@ export default function BillFormView({
   products,
   platforms = [],
   editingBill,
+  lockStore = false,
+  lockPlatform = false,
 }: {
   type: BillType;
   stores: Store[];
   products: ProductListItem[];
   platforms?: PlatformType[];
   editingBill?: Bill;
+  // Agents: the server issues the bill for their own store and decides the
+  // platform, so neither field is shown or sent.
+  lockStore?: boolean;
+  lockPlatform?: boolean;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -208,9 +214,10 @@ export default function BillFormView({
   const units = unitOptions(listProducts);
   // The edited bill's own platform stays pickable even if it has since been
   // hidden from GET /platform-types.
-  const platformOptions =
-    editingBill?.platformType &&
-    !platforms.some((p) => p.id === editingBill.platformType!.id)
+  const platformOptions = lockPlatform
+    ? []
+    : editingBill?.platformType &&
+        !platforms.some((p) => p.id === editingBill.platformType!.id)
       ? [...platforms, editingBill.platformType]
       : platforms;
 
@@ -302,9 +309,10 @@ export default function BillFormView({
   // No store selected yet -> nothing to fetch; handleItemProductChange also
   // guards on storeId so a stale map from a previous store is never used.
   useEffect(() => {
-    if (storeId == null) return;
+    // A locked store is resolved by the server (storeId 0 = "mine").
+    if (storeId == null && !lockStore) return;
     let cancelled = false;
-    getLastPrices(storeId, type)
+    getLastPrices(storeId ?? 0, type)
       .then((rows) => {
         if (!cancelled) {
           setLastPrices(new Map(rows.map((r) => [r.productId, r.price])));
@@ -316,7 +324,7 @@ export default function BillFormView({
     return () => {
       cancelled = true;
     };
-  }, [storeId, type]);
+  }, [storeId, type, lockStore]);
 
   // Revoke whatever previews are still picked when the form unmounts —
   // removing one revokes its own (see removePendingSlip).
@@ -439,7 +447,7 @@ export default function BillFormView({
     // Prefill price only when the row doesn't already have one typed.
     const row = items.find((it) => it.key === key);
     const prefill =
-      row && productId != null && storeId != null && !row.price
+      row && productId != null && (storeId != null || lockStore) && !row.price
         ? lastPrices.get(productId)
         : undefined;
     if (prefill) setAutoFilled(true);
@@ -540,7 +548,7 @@ export default function BillFormView({
 
   function validate(): FormErrors {
     const next = emptyErrors();
-    if (storeId == null) next.storeId = "เลือกร้านก่อน";
+    if (storeId == null && !lockStore) next.storeId = "เลือกร้านก่อน";
     if (!customerName.trim())
       next.customerName = `กรอกชื่อ${config.partyLabel}`;
     if (!customerAddress.trim())
@@ -615,7 +623,8 @@ export default function BillFormView({
 
     const payload = {
       type,
-      storeId: storeId!,
+      // Locked: the server fills in the user's own store.
+      storeId: storeId ?? 0,
       customerId,
       customerName: customerName.trim(),
       customerAddress: customerAddress.trim(),
@@ -624,7 +633,7 @@ export default function BillFormView({
       shippingFee: shippingFee || "0",
       items: itemInputs,
       // Receipt bills only. null on edit clears it.
-      ...(isPayment ? {} : { platformTypeId }),
+      ...(isPayment || lockPlatform ? {} : { platformTypeId }),
       // Edit never sends this — the backend ignores it on PUT anyway, but
       // omitting it here makes that explicit. An emptied/invalid picker
       // just falls back to the backend's own "now" default rather than
@@ -745,6 +754,7 @@ export default function BillFormView({
             </div>
           )}
 
+          {!lockStore && (
           <div className={fieldClass(errors.storeId)}>
             <label className="mk-label" htmlFor="bill-store">
               ร้าน <span className="req">*</span>
@@ -786,6 +796,7 @@ export default function BillFormView({
             )}
             <FieldError message={errors.storeId} />
           </div>
+          )}
 
           {!isPayment && platformOptions.length > 0 && (
             <div className={fieldClass(errors.platformTypeId)}>
@@ -962,12 +973,15 @@ export default function BillFormView({
             <FieldError message={errors.itemsList} />
           </div>
         )}
-        {autoFilled && storeName && (
+        {autoFilled && (storeName || lockStore) && (
           <div className="mk-alert mk-alert--auto mb-2">
             <RefreshCw />
-            เติมราคาล่าสุดของ {storeName} ให้แล้ว — แก้ได้
+            {lockStore
+              ? "เติมราคาล่าสุดให้แล้ว — แก้ได้"
+              : `เติมราคาล่าสุดของ ${storeName} ให้แล้ว — แก้ได้`}
           </div>
         )}
+
         {itemsComputed.map((it, idx) => {
           const rowErr = errors.items[it.key];
           const isBottle = it.unit === BOTTLE_UNIT;

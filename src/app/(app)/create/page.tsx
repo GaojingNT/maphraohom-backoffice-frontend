@@ -2,16 +2,24 @@ import CreateBillGuard from "@/components/bills/create-bill-guard";
 import { getStores } from "@/lib/api/stores";
 import { getProducts } from "@/lib/api/products";
 import { getPlatformTypes } from "@/lib/api/platform-types";
+import { requireAnyPermission } from "@/lib/auth/access";
+import { PERM } from "@/lib/permissions";
 
 export default async function CreateBillPage(props: PageProps<"/create">) {
+  const { access } = await requireAnyPermission(PERM.billCreate);
   const searchParams = await props.searchParams;
   const rawType = searchParams.type;
-  const initialType = Array.isArray(rawType) ? rawType[0] : rawType;
+  // Users who can't choose (agents) always issue receipts.
+  const initialType = access.showType
+    ? Array.isArray(rawType)
+      ? rawType[0]
+      : rawType
+    : "receipt";
 
   const [stores, products, platforms] = await Promise.all([
-    getStores(),
+    access.showStore ? getStores() : Promise.resolve([]),
     getProducts(),
-    getPlatformTypes(),
+    access.showPlatform ? getPlatformTypes() : Promise.resolve([]),
   ]);
 
   return (
@@ -20,6 +28,8 @@ export default async function CreateBillPage(props: PageProps<"/create">) {
       stores={stores}
       products={products}
       platforms={platforms}
+      lockStore={!access.showStore}
+      lockPlatform={!access.showPlatform}
     />
   );
 }

@@ -5,14 +5,22 @@ import {
   ShoppingBag,
   Store as StoreIcon,
   UserRound,
+  Users,
 } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
-import { getCurrentProfile } from "@/lib/auth/session";
+import { getAccess } from "@/lib/auth/access";
+import { hasMenu, PERM } from "@/lib/permissions";
 
-// Settings landing page — a menu of settings sections. Add more entries here
-// as they're built.
+// Settings landing page — a menu of settings sections, each shown only to
+// roles that may open it (agents: their own profile only).
 export default async function AdminPage() {
-  const profile = await getCurrentProfile();
+  const { profile, access, menuKeys } = await getAccess();
+  const showStore =
+    hasMenu(menuKeys, "settings.store") && access.can(PERM.storeManage);
+  const showPlatform =
+    hasMenu(menuKeys, "settings.platform") && access.can(PERM.platformManage);
+  const showAgents =
+    hasMenu(menuKeys, "settings.agents") && access.can(PERM.userView);
   const fullName = [profile.firstName, profile.lastName]
     .filter(Boolean)
     .join(" ");
@@ -21,7 +29,7 @@ export default async function AdminPage() {
     <div className="flex flex-1 flex-col pb-24">
       <div className="mk-header">
         <div>
-          <div className="mk-eyebrow">ตั้งค่าร้าน</div>
+          <div className="mk-eyebrow">ตั้งค่า</div>
           <h1 className="mk-h1">จัดการ</h1>
         </div>
       </div>
@@ -40,6 +48,19 @@ export default async function AdminPage() {
             </span>
             <ChevronRight className="mk-billrow__chev" />
           </Link>
+          {showAgents && (
+          <Link href="/admin/agents" className="mk-menurow">
+            <span className="mk-menurow__ic">
+              <Users />
+            </span>
+            <span className="mk-menurow__t">
+              <b>จัดการตัวแทน</b>
+              <small>เพิ่มตัวแทน ผูกร้าน ตั้งเป้ารายเดือน</small>
+            </span>
+            <ChevronRight className="mk-billrow__chev" />
+          </Link>
+          )}
+          {showStore && (
           <Link href="/admin/store" className="mk-menurow">
             <span className="mk-menurow__ic">
               <StoreIcon />
@@ -50,6 +71,8 @@ export default async function AdminPage() {
             </span>
             <ChevronRight className="mk-billrow__chev" />
           </Link>
+          )}
+          {showPlatform && (
           <Link href="/admin/platform" className="mk-menurow">
             <span className="mk-menurow__ic">
               <ShoppingBag />
@@ -60,6 +83,7 @@ export default async function AdminPage() {
             </span>
             <ChevronRight className="mk-billrow__chev" />
           </Link>
+          )}
         </div>
 
         <form action={signOutAction} className="pt-2">

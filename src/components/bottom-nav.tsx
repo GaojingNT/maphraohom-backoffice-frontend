@@ -16,7 +16,17 @@ function hasOwnFooter(pathname: string) {
   );
 }
 
-export default function BottomNav() {
+export default function BottomNav({
+  showCreate,
+  reportHref,
+  canPickType,
+}: {
+  showCreate: boolean;
+  // The รายงาน menu (shop overview + agent performance tabs); null hides it.
+  reportHref: string | null;
+  // Without it (agents) every new bill is a receipt — no type sheet.
+  canPickType: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -29,7 +39,9 @@ export default function BottomNav() {
   if (hasOwnFooter(pathname)) return null;
 
   const billsActive = pathname === "/" || pathname.startsWith("/bills");
-  const reportActive = pathname.startsWith("/report");
+  const reportActive =
+    pathname.startsWith("/report") || pathname.startsWith("/dashboard");
+  const columns = 2 + Number(showCreate) + Number(reportHref != null);
   const adminActive = pathname.startsWith("/admin");
 
   return (
@@ -37,6 +49,7 @@ export default function BottomNav() {
       <nav
         aria-label="เมนูหลัก"
         className="mk mk-nav fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2"
+        style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
       >
         <Link href="/" aria-current={billsActive ? "page" : undefined}>
           <span className="mk-nav__pill">
@@ -44,24 +57,36 @@ export default function BottomNav() {
           </span>
           บิล
         </Link>
-        <button
-          type="button"
-          className="mk-nav__create"
-          onClick={() => setSheetOpen(true)}
-          aria-haspopup="dialog"
-          aria-expanded={sheetOpen}
-        >
-          <span className="mk-nav__pill">
-            <Plus strokeWidth={2.4} />
-          </span>
-          สร้างบิล
-        </button>
-        <Link href="/report" aria-current={reportActive ? "page" : undefined}>
-          <span className="mk-nav__pill">
-            <BarChart3 />
-          </span>
-          รายงาน
-        </Link>
+        {showCreate &&
+          (canPickType ? (
+            <button
+              type="button"
+              className="mk-nav__create"
+              onClick={() => setSheetOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={sheetOpen}
+            >
+              <span className="mk-nav__pill">
+                <Plus strokeWidth={2.4} />
+              </span>
+              สร้างบิล
+            </button>
+          ) : (
+            <Link href="/create?type=receipt" className="mk-nav__create">
+              <span className="mk-nav__pill">
+                <Plus strokeWidth={2.4} />
+              </span>
+              สร้างบิล
+            </Link>
+          ))}
+        {reportHref && (
+          <Link href={reportHref} aria-current={reportActive ? "page" : undefined}>
+            <span className="mk-nav__pill">
+              <BarChart3 />
+            </span>
+            รายงาน
+          </Link>
+        )}
         <Link href="/admin" aria-current={adminActive ? "page" : undefined}>
           <span className="mk-nav__pill">
             <SlidersHorizontal />

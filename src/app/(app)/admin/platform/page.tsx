@@ -3,8 +3,11 @@ import { ChevronRight, Plus, ShoppingBag } from "lucide-react";
 import { getAllPlatformTypes } from "@/lib/api/platform-types";
 import PlatformLogo from "@/components/bills/platform-logo";
 import TopBar, { PageHeading } from "@/components/ui/top-bar";
+import { requireAnyPermission } from "@/lib/auth/access";
+import { PERM } from "@/lib/permissions";
 
 export default async function PlatformListPage() {
+  await requireAnyPermission(PERM.platformManage);
   const platforms = await getAllPlatformTypes();
 
   return (

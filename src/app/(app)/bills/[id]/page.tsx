@@ -1,8 +1,11 @@
 import { notFound } from "next/navigation";
 import BillDetailView from "@/components/bills/bill-detail-view";
 import { getBill } from "@/lib/api/bills";
+import { getAccess } from "@/lib/auth/access";
+import { PERM } from "@/lib/permissions";
 
 export default async function BillDetailPage(props: PageProps<"/bills/[id]">) {
+  const { access } = await getAccess();
   const { id } = await props.params;
   const billId = Number(id);
   if (!Number.isInteger(billId)) notFound();
@@ -14,5 +17,19 @@ export default async function BillDetailPage(props: PageProps<"/bills/[id]">) {
     notFound();
   }
 
-  return <BillDetailView bill={bill} />;
+  return (
+    <BillDetailView
+      bill={bill}
+      view={{
+        showStore: access.showStore,
+        showPlatform: access.showPlatform,
+        canEdit:
+          !bill.deletedAt &&
+          (access.can(PERM.billUpdateAny) || access.can(PERM.billUpdateOwn)),
+        canDelete:
+          !bill.deletedAt &&
+          (access.can(PERM.billDeleteAny) || access.can(PERM.billDeleteOwn)),
+      }}
+    />
+  );
 }

@@ -4,10 +4,16 @@ import { getBill } from "@/lib/api/bills";
 import { getProducts } from "@/lib/api/products";
 import { getStores } from "@/lib/api/stores";
 import { getPlatformTypes } from "@/lib/api/platform-types";
+import { requireAnyPermission } from "@/lib/auth/access";
+import { PERM } from "@/lib/permissions";
 
 export default async function EditBillPage(
   props: PageProps<"/bills/[id]/edit">,
 ) {
+  const { access } = await requireAnyPermission(
+    PERM.billUpdateAny,
+    PERM.billUpdateOwn,
+  );
   const { id } = await props.params;
   const billId = Number(id);
   if (!Number.isInteger(billId)) notFound();
@@ -18,11 +24,13 @@ export default async function EditBillPage(
   } catch {
     notFound();
   }
+  // A cancelled bill (visible to bill:view_deleted) can't be edited.
+  if (bill.deletedAt) notFound();
 
   const [stores, products, platforms] = await Promise.all([
-    getStores(),
+    access.showStore ? getStores() : Promise.resolve([]),
     getProducts(),
-    getPlatformTypes(),
+    access.showPlatform ? getPlatformTypes() : Promise.resolve([]),
   ]);
 
   return (
@@ -32,6 +40,8 @@ export default async function EditBillPage(
       products={products}
       platforms={platforms}
       editingBill={bill}
+      lockStore={!access.showStore}
+      lockPlatform={!access.showPlatform}
     />
   );
 }

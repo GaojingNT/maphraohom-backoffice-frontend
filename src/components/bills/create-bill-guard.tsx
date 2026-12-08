@@ -19,11 +19,15 @@ export default function CreateBillGuard({
   stores,
   products,
   platforms,
+  lockStore = false,
+  lockPlatform = false,
 }: {
   initialType: string | undefined;
   stores: Store[];
   products: ProductListItem[];
   platforms: PlatformType[];
+  lockStore?: boolean;
+  lockPlatform?: boolean;
 }) {
   const router = useRouter();
 
@@ -43,6 +47,9 @@ export default function CreateBillGuard({
       stores={stores}
       products={products}
       platforms={platforms}
+      lockStore={lockStore}
+      lockPlatform={lockPlatform}
     />
   );
 }
+

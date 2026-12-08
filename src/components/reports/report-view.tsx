@@ -115,9 +115,12 @@ function buildBuckets(range: Range, now: number): Bucket[] {
 export default function ReportView({
   bills,
   stores,
+  tabs,
 }: {
   bills: BillListItem[];
   stores: Store[];
+  // Overview / agents tabs (see ReportTabs), rendered under the heading.
+  tabs?: React.ReactNode;
 }) {
   const [range, setRange] = useState<Range>("7d");
   const [activeBar, setActiveBar] = useState<number | null>(null);
@@ -170,6 +173,7 @@ export default function ReportView({
           <h1 className="mk-h1">รายงาน</h1>
         </div>
       </div>
+      {tabs}
 
       <div className="flex flex-col gap-4 px-4 pb-6">
         <div className="mk-seg" role="group" aria-label="ช่วงเวลา">
@@ -308,7 +312,8 @@ export default function ReportView({
           </div>
         </div>
 
-        {/* By store */}
+        {/* By store — hidden for users who don't see stores (agents) */}
+        {stores.length > 0 && (
         <div className="mk-card mk-card__pad">
           <h2 className="mk-title mb-3">แยกตามร้าน</h2>
           <div className="mk-storebreak">
@@ -355,6 +360,7 @@ export default function ReportView({
             ))}
           </div>
         </div>
+        )}
       </div>
     </div>
   );
