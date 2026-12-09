@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ChevronRight, Plus, Target, UserRound, Users } from "lucide-react";
+import { ChevronRight, Plus, Target, Users } from "lucide-react";
 import { getAgents } from "@/lib/api/agents";
 import { requireAnyPermission } from "@/lib/auth/access";
 import { PERM } from "@/lib/permissions";
 import TopBar, { PageHeading } from "@/components/ui/top-bar";
+import Avatar from "@/components/ui/avatar";
 
 export default async function AgentListPage() {
   const { access } = await requireAnyPermission(PERM.userView);
@@ -51,9 +52,7 @@ export default async function AgentListPage() {
                   href={`/admin/agents/${agent.id}`}
                   className="mk-menurow"
                 >
-                  <span className="mk-menurow__ic">
-                    <UserRound />
-                  </span>
+                  <Avatar src={agent.avatar} size={40} />
                   <span className="mk-menurow__t">
                     <b className="truncate">
                       {name || agent.email}
@@ -64,7 +63,8 @@ export default async function AgentListPage() {
                       )}
                     </b>
                     <small className="truncate">
-                      {agent.store?.name ?? "ยังไม่ผูกร้าน"} · {agent.email}
+                      {agent.store?.name ?? "ยังไม่ผูกร้าน"} · {agent.phone || agent.email}
+                      {agent.createdBy && ` · สร้างโดย ${agent.createdBy.name}`}
                     </small>
                   </span>
                   <ChevronRight className="mk-billrow__chev" />

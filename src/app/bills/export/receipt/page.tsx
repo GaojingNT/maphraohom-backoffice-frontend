@@ -22,8 +22,11 @@ export default async function ExportReceiptPage({
 }) {
   const ids = parseIds((await searchParams).ids);
 
-  // Every exported receipt is signed by whoever is exporting it — the
-  // signature belongs to the signed-in user, not the store.
+  // A receipt is signed by whoever is exporting it — the signature belongs
+  // to the signed-in user, not the store — except on a bill an agent
+  // issued: there the agent signs on the left as ผู้รับเงิน and the admin
+  // who created that agent signs on the right as ผู้มีอำนาจลงนาม (see
+  // agentSigners below), whoever prints it.
   const [profile, results] = await Promise.all([
     getCurrentProfile(),
     Promise.allSettled(ids.map((id) => getBill(id))),
@@ -86,16 +89,39 @@ export default async function ExportReceiptPage({
       // app — otherwise the words could mention satang the number doesn't.
       totalWords: ThaiBahtText(Math.round(toNumber(b.total))),
       slipUrls: billSlips(b).map((s) => s.url),
+      // Bill issued by an agent → two signers (null otherwise; the footer
+      // then stays as before). A missing authorizer leaves the right side
+      // blank: just the line and the label.
+      agentSigners: b.agentSigner
+        ? {
+            left: {
+              name: b.agentSigner.name,
+              signature: b.agentSigner.signature || null,
+              label: "ผู้รับเงิน",
+            },
+            right: {
+              name: b.authorizer?.name ?? "",
+              signature: b.authorizer?.signature || null,
+              label: "ผู้มีอำนาจลงนาม",
+            },
+          }
+        : null,
     };
   });
 
   const slipUrls = receipts.flatMap((r) => r.slipUrls);
   // The toolbar holds the print button until these have loaded — the
   // signature is on every page, so it has to be ready too.
-  const preloadUrls =
-    signerSignature && receipts.length > 0
-      ? [...slipUrls, signerSignature]
-      : slipUrls;
+  const signatureUrls = new Set<string>();
+  for (const r of receipts) {
+    if (r.agentSigners) {
+      if (r.agentSigners.left.signature) signatureUrls.add(r.agentSigners.left.signature);
+      if (r.agentSigners.right.signature) signatureUrls.add(r.agentSigners.right.signature);
+    } else if (signerSignature) {
+      signatureUrls.add(signerSignature);
+    }
+  }
+  const preloadUrls = [...slipUrls, ...signatureUrls];
 
   const documentTitles = [
     ...new Set(receipts.map((r) => r.config.documentTitle)),
@@ -344,37 +370,68 @@ export default async function ExportReceiptPage({
                     )}
 
                     {/* Only the issuer signs — the counterparty isn't expected
-                    to co-sign a printed receipt/voucher. One centered stack:
-                    the signed-in user's signature, their full name, then the
-                    role label. No image → blank space for a physical
-                    signature; no name → the label moves up. */}
-                    <div className="mt-[22px] flex justify-end">
-                      <div className="flex flex-col items-center text-center">
-                        {signerSignature ? (
-                          <img
-                            src={signerSignature}
-                            alt="ลายเซ็น"
-                            className="h-[50px] w-auto max-w-[200px] object-contain"
-                          />
-                        ) : (
-                          <div className="h-[50px] w-[140px]" />
-                        )}
-                        {signerName && (
-                          <div className="mt-[5px] text-[9.5px] leading-[1.4] font-semibold">
-                            {signerName}
-                          </div>
-                        )}
-                        <div className="mt-[3px] text-[9px] leading-[1.4] text-[#4a544d]">
-                          {rc.config.signatureLabels[1]}
-                        </div>
+                    to co-sign a printed receipt/voucher. Each signer is one
+                    centered stack: signature, full name, then the role
+                    label. No image → blank space for a physical signature;
+                    no name → the label moves up. A bill an agent issued has
+                    two signers (agent left, authorised signatory right);
+                    any other bill has just the signed-in user, right. */}
+                    {rc.agentSigners ? (
+                      <div className="mt-[22px] flex justify-between">
+                        <SignatureStack {...rc.agentSigners.left} />
+                        <SignatureStack {...rc.agentSigners.right} />
                       </div>
-                    </div>
+                    ) : (
+                      <div className="mt-[22px] flex justify-end">
+                        <SignatureStack
+                          signature={signerSignature}
+                          name={signerName}
+                          label={rc.config.signatureLabels[1]}
+                        />
+                      </div>
+                    )}
+
                   </div>
                 </div>
               ))
             )}
           </div>
         </ResponsivePageScale>
+      </div>
+    </div>
+  );
+}
+
+// One signature block of the receipt footer: the signature image (or blank
+// space for a pen signature), the name, then the role label.
+function SignatureStack({
+  signature,
+  name,
+  label,
+}: {
+  signature: string | null;
+  name: string;
+  label: string;
+}) {
+  return (
+    <div className="flex flex-col items-center text-center">
+      {signature ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={signature}
+          alt="ลายเซ็น"
+          className="h-[50px] w-auto max-w-[200px] object-contain"
+        />
+      ) : (
+        <div className="h-[50px] w-[140px]" />
+      )}
+      {name && (
+        <div className="mt-[5px] text-[9.5px] leading-[1.4] font-semibold">
+          {name}
+        </div>
+      )}
+      <div className="mt-[3px] text-[9px] leading-[1.4] text-[#4a544d]">
+        {label}
       </div>
     </div>
   );

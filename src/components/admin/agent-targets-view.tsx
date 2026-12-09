@@ -10,10 +10,9 @@ import { periodLabel, shiftPeriod } from "@/lib/period";
 import { toNumber } from "@/lib/money";
 import type { AgentTargetRow } from "@/lib/types";
 
-// Monthly targets, one per agent. The target is compared with the agent's
-// coconut-meat sales only (coconut water is shown on the dashboard but
-// doesn't count). Each month keeps its own value, so changing this month
-// never rewrites past months.
+// Monthly targets, one per agent, in kilograms of coconut meat (coconut
+// water is shown on the dashboard in litres but doesn't count). Each month
+// keeps its own value, so changing this month never rewrites past months.
 export default function AgentTargetsView({
   period,
   rows,
@@ -24,7 +23,7 @@ export default function AgentTargetsView({
   const router = useRouter();
   const { showToast } = useToast();
   const [values, setValues] = useState<Record<number, string>>(() =>
-    Object.fromEntries(rows.map((r) => [r.agentId, r.targetAmount ? String(toNumber(r.targetAmount)) : ""])),
+    Object.fromEntries(rows.map((r) => [r.agentId, r.targetKg ? String(toNumber(r.targetKg)) : ""])),
   );
   const [saved, setSaved] = useState<Record<number, string>>(() => ({ ...values }));
   const [savingId, setSavingId] = useState<number | null>(null);
@@ -37,7 +36,7 @@ export default function AgentTargetsView({
   async function save(agentId: number) {
     const raw = (values[agentId] ?? "").trim();
     if (raw === "" || Number.isNaN(Number(raw)) || Number(raw) < 0) {
-      showToast("กรอกเป้าเป็นตัวเลขตั้งแต่ 0 ขึ้นไป", "error");
+      showToast("กรอกเป้าเป็นกิโลกรัม ตัวเลขตั้งแต่ 0 ขึ้นไป", "error");
       return;
     }
     setSavingId(agentId);
@@ -96,7 +95,8 @@ export default function AgentTargetsView({
         </div>
 
         <p className="mk-caption">
-          เป้าเทียบกับยอดเนื้อมะพร้าวเท่านั้น (ไม่รวมน้ำมะพร้าว) คิดจากยอดสินค้าก่อนหักส่วนลด ไม่รวมค่าส่ง
+          เป้าเป็น <b>กิโลกรัม</b> เทียบกับน้ำหนักเนื้อมะพร้าวที่ขายได้ (ไม่รวมน้ำมะพร้าว)
+          จากบิลรับเงินที่ไม่ถูกยกเลิก
         </p>
 
         <button
@@ -121,6 +121,7 @@ export default function AgentTargetsView({
                     {!r.isActive && <span className="opt"> (ปิดใช้งาน)</span>}
                   </label>
                   <div className="flex items-center gap-2">
+                    <div className="mk-input-wrap min-w-0 flex-1">
                     <input
                       id={`target-${r.agentId}`}
                       inputMode="decimal"
@@ -131,6 +132,8 @@ export default function AgentTargetsView({
                       }
                       className="mk-input num min-w-0 flex-1"
                     />
+                    <span className="mk-affix pointer-events-none text-ink-muted">กก.</span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => save(r.agentId)}

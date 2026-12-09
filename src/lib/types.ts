@@ -31,6 +31,13 @@ export interface Profile {
   // Ready-to-use URL, or "" when unset. Printed on every receipt this user
   // exports (the signature used to belong to the store).
   signature: string;
+  // Personal details. avatar is a ready-to-use URL or "". nationalId is
+  // only ever sent to users allowed to edit identity details (admins) —
+  // never to an agent.
+  phone: string;
+  address: string;
+  avatar: string;
+  nationalId?: string;
   // Empty for users who can't pick a store (agents) — the backend fills
   // their store in on every bill they issue.
   stores: ProfileStore[];
@@ -155,6 +162,12 @@ export interface Bill {
   // slipUploadedAt (the most recent slip's) when there's no slip. Optional so an older backend that
   // doesn't send them still type-checks as "unknown".
   createdBy?: BillCreator | null;
+  // Receipt footer of a bill issued by an agent: the agent signs left as
+  // ผู้รับเงิน, the admin who created that agent signs right as
+  // ผู้มีอำนาจลงนาม (null when unknown — the space stays blank). Both null
+  // on any other bill, whose footer is unchanged.
+  agentSigner?: BillSigner | null;
+  authorizer?: BillSigner | null;
   updatedBy?: number | null;
   deletedAt?: string | null;
   deletedBy?: BillCreator | null;
@@ -178,36 +191,55 @@ export interface BillCreator {
   lastName: string;
 }
 
-// An agent as GET /agents returns it.
+// A receipt signatory: name and a ready-to-use signature URL ("" = none).
+export interface BillSigner {
+  id: number;
+  name: string;
+  signature: string;
+}
+
+// An agent as GET /agents returns it. nationalId only on the single-agent
+// endpoints (admin-only).
 export interface Agent {
   id: number;
   firstName: string;
   lastName: string;
   email: string;
+  phone: string;
+  address: string;
+  nationalId?: string;
+  avatar: string;
   isActive: boolean;
   store: { id: number; name: string } | null;
+  // The admin who created the agent — their authorised signatory on
+  // receipts. null for agents created before this was recorded.
+  createdBy: { id: number; name: string } | null;
 }
 
-// One agent's target for a month (GET /agents/targets).
+// One agent's target for a month, in kilograms (GET /agents/targets).
 export interface AgentTargetRow {
   agentId: number;
   firstName: string;
   lastName: string;
+  avatar: string;
   isActive: boolean;
   period: string;
-  targetAmount: string | null;
+  targetKg: string | null;
 }
 
-// One agent's month (GET /dashboard/agents). Amounts are decimal strings:
-// item subtotals before the bill discount, shipping excluded. Only
-// coconutMeatAmount counts toward the target.
+// One agent's month (GET /dashboard/agents). Decimal strings. Only
+// coconutMeatKg is compared with targetKg; baht amounts are item subtotals
+// before the bill discount, shipping excluded; coconut water is in litres.
 export interface DashboardRow {
   agentId: number;
   firstName: string;
   lastName: string;
+  avatar: string;
   isActive: boolean;
-  targetAmount: string | null;
+  targetKg: string | null;
+  coconutMeatKg: string;
   coconutMeatAmount: string;
+  coconutWaterLiters: string;
   coconutWaterAmount: string;
   otherAmount: string;
   billCount: number;

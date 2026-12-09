@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   ChevronRight,
   LogOut,
+  Package,
   ShoppingBag,
   Store as StoreIcon,
   UserRound,
@@ -19,6 +20,8 @@ export default async function AdminPage() {
     hasMenu(menuKeys, "settings.store") && access.can(PERM.storeManage);
   const showPlatform =
     hasMenu(menuKeys, "settings.platform") && access.can(PERM.platformManage);
+  const showProducts =
+    hasMenu(menuKeys, "settings.products") && access.can(PERM.productManage);
   const showAgents =
     hasMenu(menuKeys, "settings.agents") && access.can(PERM.userView);
   const fullName = [profile.firstName, profile.lastName]
@@ -56,6 +59,18 @@ export default async function AdminPage() {
             <span className="mk-menurow__t">
               <b>จัดการตัวแทน</b>
               <small>เพิ่มตัวแทน ผูกร้าน ตั้งเป้ารายเดือน</small>
+            </span>
+            <ChevronRight className="mk-billrow__chev" />
+          </Link>
+          )}
+          {showProducts && (
+          <Link href="/admin/products" className="mk-menurow">
+            <span className="mk-menurow__ic">
+              <Package />
+            </span>
+            <span className="mk-menurow__t">
+              <b>จัดการสินค้า</b>
+              <small>เพิ่ม แก้ไข สินค้า หน่วย กลุ่ม ลิตรต่อหน่วย</small>
             </span>
             <ChevronRight className="mk-billrow__chev" />
           </Link>

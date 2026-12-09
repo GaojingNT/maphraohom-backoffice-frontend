@@ -6,7 +6,13 @@ import { ChevronLeft, ChevronRight, Target, Users } from "lucide-react";
 import { formatBaht } from "@/lib/format";
 import { toNumber } from "@/lib/money";
 import { currentPeriod, periodLabel, shiftPeriod } from "@/lib/period";
+import Avatar from "@/components/ui/avatar";
 import type { AgentDashboard, DashboardRow } from "@/lib/types";
+
+// "120.5 กก." / "30 ลิตร" — up to 3 decimals, none when whole.
+function amountOf(value: string | null, unit: string) {
+  return `${toNumber(value).toLocaleString("en-US", { maximumFractionDigits: 3 })} ${unit}`;
+}
 
 function personName(r: DashboardRow) {
   return [r.firstName, r.lastName].filter(Boolean).join(" ");
@@ -16,7 +22,7 @@ function percentText(p: string | null) {
   return p == null ? "—" : `${toNumber(p).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
 }
 
-// Progress bar toward the target (coconut meat only). Capped visually at
+// Progress bar toward the target (coconut-meat kilograms only). Capped visually at
 // 100% but the percentage text shows the real figure.
 function Progress({ row }: { row: DashboardRow }) {
   const pct = row.achievementPercent == null ? 0 : Math.min(100, toNumber(row.achievementPercent));
@@ -47,27 +53,41 @@ function AgentCard({
 }) {
   const body = (
     <>
-      <div className="flex items-baseline justify-between gap-2">
-        <b className="truncate text-[15px]">
-          {personName(row)}
-          {!row.isActive && <span className="mk-caption"> (ปิดใช้งาน)</span>}
-        </b>
-        <span className="num text-[15px] font-bold">{percentText(row.achievementPercent)}</span>
+      <div className="flex items-center gap-3">
+        <Avatar src={row.avatar} size={36} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <b className="truncate text-[15px]">
+              {personName(row)}
+              {!row.isActive && <span className="mk-caption"> (ปิดใช้งาน)</span>}
+            </b>
+            <span className="num text-[15px] font-bold">{percentText(row.achievementPercent)}</span>
+          </div>
+          <div className="mk-caption num">{row.billCount} บิล</div>
+        </div>
       </div>
       <div className="mt-2">
         <Progress row={row} />
       </div>
-      <div className="mk-caption mt-1.5 flex justify-between gap-2">
+      <div className="mt-1.5 flex justify-between gap-2 text-[13px]">
         <span className="num">
-          เนื้อมะพร้าว {formatBaht(row.coconutMeatAmount)}
-          {row.targetAmount != null ? ` / ${formatBaht(row.targetAmount)}` : " · ยังไม่ตั้งเป้า"}
+          เนื้อมะพร้าว <b>{amountOf(row.coconutMeatKg, "กก.")}</b>
+          {row.targetKg != null ? ` / เป้า ${amountOf(row.targetKg, "กก.")}` : " · ยังไม่ตั้งเป้า"}
         </span>
-        <span className="num flex-none">{row.billCount} บิล</span>
+        <span className="num flex-none text-ink-muted">{formatBaht(row.coconutMeatAmount)}</span>
       </div>
-      <div className="mk-caption num mt-0.5">
-        น้ำมะพร้าว {formatBaht(row.coconutWaterAmount)}
-        {toNumber(row.otherAmount) > 0 && ` · อื่นๆ ${formatBaht(row.otherAmount)}`}
+      <div className="mt-0.5 flex justify-between gap-2 text-[13px]">
+        <span className="num">
+          น้ำมะพร้าว <b>{amountOf(row.coconutWaterLiters, "ลิตร")}</b>
+        </span>
+        <span className="num flex-none text-ink-muted">{formatBaht(row.coconutWaterAmount)}</span>
       </div>
+      {toNumber(row.otherAmount) > 0 && (
+        <div className="mk-caption num mt-0.5 flex justify-between gap-2">
+          <span>อื่นๆ</span>
+          <span>{formatBaht(row.otherAmount)}</span>
+        </div>
+      )}
     </>
   );
   return billsHref ? (
@@ -132,11 +152,13 @@ export default function AgentDashboardView({
             <div className="mk-card mk-kpis">
               <div className="mk-kpi">
                 <div className="mk-kpi__l">เนื้อมะพร้าว</div>
-                <div className="mk-kpi__v is-in">{formatBaht(totals.coconutMeatAmount)}</div>
+                <div className="mk-kpi__v is-in">{amountOf(totals.coconutMeatKg, "กก.")}</div>
+                <div className="mk-caption num">{formatBaht(totals.coconutMeatAmount)}</div>
               </div>
               <div className="mk-kpi">
                 <div className="mk-kpi__l">น้ำมะพร้าว</div>
-                <div className="mk-kpi__v">{formatBaht(totals.coconutWaterAmount)}</div>
+                <div className="mk-kpi__v">{amountOf(totals.coconutWaterLiters, "ลิตร")}</div>
+                <div className="mk-caption num">{formatBaht(totals.coconutWaterAmount)}</div>
               </div>
               <div className="mk-kpi">
                 <div className="mk-kpi__l">รวมเทียบเป้า</div>
@@ -180,8 +202,8 @@ export default function AgentDashboardView({
         ) : null}
 
         <p className="mk-caption">
-          ยอดคิดจากบิลรับเงินที่ยังไม่ถูกยกเลิก ใช้ยอดสินค้าก่อนหักส่วนลดและไม่รวมค่าส่ง
-          เป้าเทียบกับยอดเนื้อมะพร้าวเท่านั้น ไม่รวมน้ำมะพร้าว
+          ยอดคิดจากบิลรับเงินที่ยังไม่ถูกยกเลิก เป้าเป็นกิโลกรัมของเนื้อมะพร้าวเท่านั้น
+          น้ำมะพร้าวนับเป็นลิตร (จำนวนขวด × ลิตรต่อขวด) ยอดเงินเป็นยอดสินค้าก่อนหักส่วนลด ไม่รวมค่าส่ง
         </p>
       </div>
     </div>

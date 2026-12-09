@@ -33,6 +33,9 @@ export interface CreateAgentInput {
   email: string;
   password: string;
   storeId: number;
+  phone: string;
+  address: string;
+  nationalId: string;
 }
 
 export async function createAgent(input: CreateAgentInput): Promise<Agent> {
@@ -51,6 +54,9 @@ export interface UpdateAgentInput {
   email: string;
   storeId: number;
   isActive: boolean;
+  phone: string;
+  address: string;
+  nationalId: string;
 }
 
 export async function updateAgent(id: number, input: UpdateAgentInput): Promise<Agent> {
@@ -80,12 +86,12 @@ export async function getTargets(period: string): Promise<AgentTargetRow[]> {
   return res.json();
 }
 
-// amount is a decimal string, e.g. "50000".
-export async function setTarget(agentId: number, period: string, amount: string): Promise<void> {
+// kg is a decimal string in kilograms of coconut meat, e.g. "200".
+export async function setTarget(agentId: number, period: string, kg: string): Promise<void> {
   const res = await apiFetch(`/agents/${agentId}/targets/${encodeURIComponent(period)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ targetAmount: amount }),
+    body: JSON.stringify({ targetKg: kg }),
   });
   if (!res.ok) await throwAgentApiError(res, "บันทึกเป้าไม่สำเร็จ");
 }
@@ -117,6 +123,10 @@ export function agentErrorMessage(err: unknown, fallback: string): string {
     return "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร";
   if (e?.fieldErrors?.some((f) => f.field.toLowerCase().includes("email")))
     return "อีเมลไม่ถูกต้อง";
+  if (e?.fieldErrors?.some((f) => f.field.toLowerCase().includes("national")))
+    return "เลขบัตรประชาชนไม่ถูกต้อง (13 หลัก)";
+  if (e?.fieldErrors?.some((f) => f.field.toLowerCase().includes("phone")))
+    return "เบอร์โทรไม่ถูกต้อง";
   if (e?.fieldErrors?.some((f) => f.field.toLowerCase().includes("store")))
     return "เลือกร้านให้ถูกต้อง";
   if (e?.fieldErrors?.length) return "กรอกข้อมูลให้ครบและถูกต้อง";

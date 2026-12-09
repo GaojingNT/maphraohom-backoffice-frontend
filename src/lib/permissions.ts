@@ -27,6 +27,8 @@ export const PERM = {
   userView: "user:view",
   userCreate: "user:create",
   userUpdate: "user:update",
+  profileIdentity: "profile.identity:update",
+  productManage: "product:manage",
 } as const;
 
 export type Permission = (typeof PERM)[keyof typeof PERM];
