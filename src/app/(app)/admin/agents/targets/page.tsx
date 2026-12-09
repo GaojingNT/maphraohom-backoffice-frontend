@@ -15,6 +15,6 @@ export default async function AgentTargetsPage(
   // The view keeps the inputs in local state; keying on the saved values
   // remounts it when they change on the server (e.g. after "copy last
   // month" refreshes the page), so it shows the new targets.
-  const key = `${period}:${rows.map((r) => `${r.agentId}=${r.targetAmount ?? ""}`).join(",")}`;
+  const key = `${period}:${rows.map((r) => `${r.agentId}=${r.targetKg ?? ""}`).join(",")}`;
   return <AgentTargetsView key={key} period={period} rows={rows} />;
 }

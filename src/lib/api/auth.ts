@@ -41,6 +41,9 @@ function normalizeProfile(profile: Profile): Profile {
     ...profile,
     signature: profile.signature ?? "",
     stores: profile.stores ?? [],
+    phone: profile.phone ?? "",
+    address: profile.address ?? "",
+    avatar: profile.avatar ?? "",
   };
 }
 
@@ -71,10 +74,16 @@ export async function fetchProfile(token: string): Promise<Profile> {
   return normalizeProfile(await res.json());
 }
 
+// Everyone may change name and phone. email, address and nationalId are
+// applied only for users with profile.identity:update (admins); the backend
+// ignores them for anyone else, so agents' forms just leave them out.
 export interface UpdateProfileInput {
   firstName: string;
   lastName: string;
-  email: string;
+  phone: string;
+  email?: string;
+  address?: string;
+  nationalId?: string;
 }
 
 export async function updateProfile(
@@ -123,6 +132,27 @@ export async function uploadSignature(token: string, file: File): Promise<string
   return body.signature;
 }
 
+export async function uploadAvatar(token: string, file: File): Promise<string> {
+  const form = new FormData();
+  form.set("avatar", file);
+  const res = await fetch(`${API_BASE_URL}/auth/profile/avatar`, {
+    method: "PUT",
+    headers: authHeaders(token),
+    body: form,
+  });
+  if (!res.ok) await throwAuthApiError(res, "อัปโหลดรูปโปรไฟล์ไม่สำเร็จ");
+  const body: { avatar: string } = await res.json();
+  return body.avatar;
+}
+
+export async function deleteAvatar(token: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/auth/profile/avatar`, {
+    method: "DELETE",
+    headers: authHeaders(token),
+  });
+  if (!res.ok) await throwAuthApiError(res, "ลบรูปโปรไฟล์ไม่สำเร็จ");
+}
+
 export async function deleteSignature(token: string): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/auth/profile/signature`, {
     method: "DELETE",
@@ -144,7 +174,7 @@ export function authErrorMessage(err: unknown, fallback: string): string {
       case "A-3005":
         return "รหัสผ่านใหม่กับยืนยันรหัสผ่านไม่ตรงกัน";
       case "T-2004":
-        return "กรอกข้อมูลให้ถูกต้อง";
+        return "กรอกข้อมูลให้ถูกต้อง (เบอร์โทร เลขบัตรประชาชน 13 หลัก)";
       case "STORE-1001":
         return "รองรับเฉพาะไฟล์ JPG, PNG หรือ WEBP";
       case "STORE-1002":

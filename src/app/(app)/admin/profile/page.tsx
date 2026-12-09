@@ -1,19 +1,28 @@
 import Link from "next/link";
 import { Pencil, Store as StoreIcon } from "lucide-react";
-import { getCurrentProfile } from "@/lib/auth/session";
+import { getAccess } from "@/lib/auth/access";
+import { PERM } from "@/lib/permissions";
+import { formatNationalId } from "@/lib/national-id";
+import Avatar from "@/components/ui/avatar";
 import TopBar, { PageHeading } from "@/components/ui/top-bar";
 
 export default async function ProfilePage() {
-  const profile = await getCurrentProfile();
+  const { profile, access } = await getAccess();
   const fullName = [profile.firstName, profile.lastName]
     .filter(Boolean)
     .join(" ");
+  // Agents don't see stores (or their national ID — the API never sends
+  // it to them).
+  const showStores = access.showStore || access.can(PERM.storeManage);
 
   return (
     <div className="flex flex-1 flex-col pb-28">
       <TopBar backHref="/admin" />
       <div className="flex flex-col gap-4 px-4">
-        <PageHeading eyebrow="โปรไฟล์" title={fullName || profile.email} />
+        <div className="flex items-center gap-3">
+          <Avatar src={profile.avatar} size={64} alt="รูปโปรไฟล์" />
+          <PageHeading eyebrow="โปรไฟล์" title={fullName || profile.email} />
+        </div>
 
         <div className="mk-card px-4 py-1.5">
           <dl className="mk-dl">
@@ -29,6 +38,22 @@ export default async function ProfilePage() {
               <dt>อีเมล</dt>
               <dd className="break-all">{profile.email || "—"}</dd>
             </div>
+            <div>
+              <dt>เบอร์โทร</dt>
+              <dd className="num">{profile.phone || "—"}</dd>
+            </div>
+            <div>
+              <dt>ที่อยู่</dt>
+              <dd className="whitespace-pre-line">{profile.address || "—"}</dd>
+            </div>
+            {profile.nationalId !== undefined && (
+              <div>
+                <dt>เลขบัตรประชาชน</dt>
+                <dd className="num">
+                  {profile.nationalId ? formatNationalId(profile.nationalId) : "—"}
+                </dd>
+              </div>
+            )}
           </dl>
         </div>
 
@@ -48,32 +73,34 @@ export default async function ProfilePage() {
           )}
         </div>
 
-        <div className="mk-card mk-card__pad">
-          <h2 className="mk-title mb-2.5">ร้านที่เป็นเจ้าของ</h2>
-          {profile.stores.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {profile.stores.map((store) => (
-                <li key={store.id} className="flex items-center gap-3">
-                  <span className="mk-logotile">
-                    {store.logo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={store.logo} alt="" />
-                    ) : (
-                      <StoreIcon />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-semibold">
-                    {store.name}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-[14px] text-ink-muted">
-              ยังไม่ได้เป็นเจ้าของร้านใด
-            </p>
-          )}
-        </div>
+        {showStores && (
+          <div className="mk-card mk-card__pad">
+            <h2 className="mk-title mb-2.5">ร้านที่เป็นเจ้าของ</h2>
+            {profile.stores.length > 0 ? (
+              <ul className="flex flex-col gap-2">
+                {profile.stores.map((store) => (
+                  <li key={store.id} className="flex items-center gap-3">
+                    <span className="mk-logotile">
+                      {store.logo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={store.logo} alt="" />
+                      ) : (
+                        <StoreIcon />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">
+                      {store.name}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[14px] text-ink-muted">
+                ยังไม่ได้เป็นเจ้าของร้านใด
+              </p>
+            )}
+          </div>
+        )}
 
         <Link
           href="/admin/profile/edit"

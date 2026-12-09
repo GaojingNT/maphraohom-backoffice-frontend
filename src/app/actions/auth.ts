@@ -7,9 +7,11 @@ import {
   AuthApiError,
   authErrorMessage,
   changePassword,
+  deleteAvatar,
   deleteSignature,
   signIn,
   updateProfile,
+  uploadAvatar,
   uploadSignature,
   type ChangePasswordInput,
   type UpdateProfileInput,
@@ -83,7 +85,10 @@ export async function updateProfileAction(
     await updateProfile(token, {
       firstName: input.firstName.trim(),
       lastName: input.lastName.trim(),
-      email: input.email.trim(),
+      phone: input.phone.trim(),
+      ...(input.email !== undefined ? { email: input.email.trim() } : {}),
+      ...(input.address !== undefined ? { address: input.address.trim() } : {}),
+      ...(input.nationalId !== undefined ? { nationalId: input.nationalId } : {}),
     });
   } catch (err) {
     redirectIfUnauthorized(err);
@@ -109,6 +114,36 @@ export async function uploadSignatureAction(
     redirectIfUnauthorized(err);
     return { ok: false, error: authErrorMessage(err, "อัปโหลดลายเซ็นไม่สำเร็จ") };
   }
+}
+
+export async function uploadAvatarAction(
+  formData: FormData,
+): Promise<ActionResult<string>> {
+  const token = await requireSessionToken();
+  const file = formData.get("avatar");
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, error: "เลือกรูปโปรไฟล์" };
+  }
+  try {
+    const url = await uploadAvatar(token, file);
+    revalidatePath("/admin/profile");
+    return { ok: true, data: url };
+  } catch (err) {
+    redirectIfUnauthorized(err);
+    return { ok: false, error: authErrorMessage(err, "อัปโหลดรูปโปรไฟล์ไม่สำเร็จ") };
+  }
+}
+
+export async function deleteAvatarAction(): Promise<ActionResult> {
+  const token = await requireSessionToken();
+  try {
+    await deleteAvatar(token);
+  } catch (err) {
+    redirectIfUnauthorized(err);
+    return { ok: false, error: authErrorMessage(err, "ลบรูปโปรไฟล์ไม่สำเร็จ") };
+  }
+  revalidatePath("/admin/profile");
+  return { ok: true, data: undefined };
 }
 
 export async function deleteSignatureAction(): Promise<ActionResult> {
