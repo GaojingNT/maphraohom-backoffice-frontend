@@ -21,6 +21,7 @@ export default function BottomNav({
   reportHref,
   showStock = false,
   canPickType,
+  pendingCount = 0,
 }: {
   showCreate: boolean;
   // The รายงาน menu (shop overview + agent performance tabs); null hides it.
@@ -29,6 +30,8 @@ export default function BottomNav({
   showStock?: boolean;
   // Without it (agents) every new bill is a receipt — no type sheet.
   canPickType: boolean;
+  // Admins: bills waiting for approval — a badge on บิล that opens them.
+  pendingCount?: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -55,9 +58,18 @@ export default function BottomNav({
         className="mk mk-nav fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2"
         style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
       >
-        <Link href="/" aria-current={billsActive ? "page" : undefined}>
-          <span className="mk-nav__pill">
+        <Link
+          href={pendingCount > 0 ? "/?approval=pending" : "/"}
+          aria-current={billsActive ? "page" : undefined}
+          aria-label={pendingCount > 0 ? `บิล · รออนุมัติ ${pendingCount}` : undefined}
+        >
+          <span className="mk-nav__pill relative">
             <ReceiptText />
+            {pendingCount > 0 && (
+              <span className="num absolute -top-1 right-2 min-w-[18px] rounded-full bg-error px-1 text-center text-[11px] leading-[18px] font-bold text-white">
+                {pendingCount > 99 ? "99+" : pendingCount}
+              </span>
+            )}
           </span>
           บิล
         </Link>

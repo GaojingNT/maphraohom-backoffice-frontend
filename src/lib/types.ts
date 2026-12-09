@@ -111,7 +111,38 @@ export interface BillListItem {
   // Admins only (absent/null for agents): how the goods go out.
   fulfillmentType?: FulfillmentType | null;
   fulfillmentSupplier?: { id: number; name: string } | null;
+  // Approval (agents' bills wait for an admin). bookNo/receiptNo are 0
+  // until approved. Optional so an older backend still type-checks —
+  // read it through approvalOf().
+  approvalStatus?: ApprovalStatus;
+  approvalNote?: string;
 }
+
+// pending: waiting for an admin; returned: sent back to the agent to fix;
+// rejected: final; approved: counts everywhere and can be printed.
+export type ApprovalStatus = "pending" | "returned" | "rejected" | "approved";
+
+// One step of a bill's approval history.
+export interface ApprovalEvent {
+  action: "submitted" | "resubmitted" | "approved" | "returned" | "rejected";
+  note: string;
+  actor: BillCreator | null;
+  createdAt: string;
+}
+
+// A bill's approval status — "approved" for an older backend that doesn't
+// send it (every bill was final then).
+export function approvalOf(bill: { approvalStatus?: ApprovalStatus }): ApprovalStatus {
+  return bill.approvalStatus ?? "approved";
+}
+
+// Thai labels for the statuses that need attention (approved has none).
+export const APPROVAL_LABEL: Record<ApprovalStatus, string> = {
+  pending: "รออนุมัติ",
+  returned: "ส่งกลับแก้ไข",
+  rejected: "ไม่อนุมัติ",
+  approved: "อนุมัติแล้ว",
+};
 
 // A receipt bill's channel: from the warehouse, or shipped by a supplier.
 export type FulfillmentType = "stock" | "supplier";
@@ -185,6 +216,13 @@ export interface Bill {
   editedAt?: string | null;
   slipUploadedAt?: string | null;
   items: BillItem[];
+  // Approval — see BillListItem. approvalHistory is oldest first (empty for
+  // bills that never needed approval).
+  approvalStatus?: ApprovalStatus;
+  approvalNote?: string;
+  approvedAt?: string | null;
+  approvedBy?: BillCreator | null;
+  approvalHistory?: ApprovalEvent[];
 }
 
 // One slip image attached to a bill.

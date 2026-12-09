@@ -728,13 +728,19 @@ export default function BillFormView({
       if (editingBill) {
         bill = await updateBill(editingBill.id, payload);
         setDirty(false);
-        showToast("แก้ไขบิลเรียบร้อย");
+        showToast(
+          editingBill.approvalStatus === "returned" && bill.approvalStatus === "pending"
+            ? "แก้ไขแล้ว ส่งให้ผู้ดูแลอนุมัติอีกครั้ง"
+            : "แก้ไขบิลเรียบร้อย",
+        );
         if (window.history.length > 1) {
           // Pop the edit page instead of pushing the detail page on top of
           // it, so the detail's back button reaches the list rather than
-          // the edit form. refresh() drops the router cache first so the
-          // detail page we return to shows the saved values, not the old ones.
-          router.refresh();
+          // the edit form. Back restores the detail page from the router
+          // cache, so refresh it once we're there to show the saved values.
+          window.addEventListener("popstate", () => router.refresh(), {
+            once: true,
+          });
           router.back();
         } else {
           router.push(`/bills/${bill.id}`);
@@ -761,7 +767,11 @@ export default function BillFormView({
           router.push(`/bills/${bill.id}`);
           return;
         }
-        showToast(`บันทึกบิล ${bill.receiptNo} แล้ว`);
+        showToast(
+          bill.receiptNo
+            ? `บันทึกบิล ${bill.receiptNo} แล้ว`
+            : "ส่งบิลให้ผู้ดูแลอนุมัติแล้ว",
+        );
         router.push(`/bills/${bill.id}`);
       }
     } catch (err) {

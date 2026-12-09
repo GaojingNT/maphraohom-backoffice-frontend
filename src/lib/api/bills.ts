@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api/fetch";
 import type { BillType } from "@/lib/bill-type";
-import type { Bill, BillListItem, BillSlip } from "@/lib/types";
+import type { ApprovalStatus, Bill, BillListItem, BillSlip, FulfillmentType } from "@/lib/types";
 
 // Slip urls/storeLogo come back as "/api/v1/files/..." paths. They're used
 // as-is: the browser resolves them against this app's origin, where
@@ -56,6 +56,7 @@ export async function getBills(
     createdBy?: number | null;
     deleted?: "only" | null;
     fulfillment?: "stock" | "supplier" | "none" | null;
+    approvalStatus?: ApprovalStatus | null;
   } = {},
 ): Promise<BillListItem[]> {
   const params = new URLSearchParams({ limit: String(LIST_FETCH_LIMIT) });
@@ -63,6 +64,7 @@ export async function getBills(
   if (filter.createdBy != null) params.set("createdBy", String(filter.createdBy));
   if (filter.deleted) params.set("deleted", filter.deleted);
   if (filter.fulfillment) params.set("fulfillment", filter.fulfillment);
+  if (filter.approvalStatus) params.set("approvalStatus", filter.approvalStatus);
   const res = await apiFetch(`/bills?${params.toString()}`, {
     cache: "no-store",
   });
@@ -146,6 +148,45 @@ export async function updateBill(
   });
   if (!res.ok) await throwApiError(res, `PUT /bills/${id} failed`);
   return await res.json();
+}
+
+// An admin's decision on an agent's bill. approve: a receipt bill needs its
+// channel (the bill takes its number now); return/reject: note (the
+// reason) is required. 409 = someone already decided.
+export type BillDecision = "approve" | "return" | "reject";
+
+export async function decideBill(
+  id: number,
+  decision: BillDecision,
+  body: {
+    note?: string;
+    fulfillmentType?: FulfillmentType;
+    fulfillmentSupplierId?: number;
+  },
+): Promise<Bill> {
+  const res = await apiFetch(`/bills/${id}/${decision}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 409) {
+    throw new ApiError("บิลนี้มีการตัดสินไปแล้ว กรุณารีเฟรชหน้า");
+  }
+  if (!res.ok) await throwApiError(res, "บันทึกไม่สำเร็จ");
+  return await res.json();
+}
+
+// How many bills wait for approval (admins only; 0 on any error so the
+// nav badge never breaks a page).
+export async function getPendingCount(): Promise<number> {
+  try {
+    const res = await apiFetch(`/bills/pending-count`, { cache: "no-store" });
+    if (!res.ok) return 0;
+    const body: { count: number } = await res.json();
+    return body.count;
+  } catch {
+    return 0;
+  }
 }
 
 // Matches models.MaxSlipsPerBill on the backend, which enforces it.

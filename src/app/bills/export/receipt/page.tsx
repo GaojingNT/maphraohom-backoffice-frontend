@@ -13,7 +13,7 @@ import {
 } from "@/lib/format";
 import { toNumber } from "@/lib/money";
 import { BILL_TYPE_CONFIG } from "@/lib/bill-type";
-import type { Bill } from "@/lib/types";
+import { approvalOf, type Bill } from "@/lib/types";
 
 export default async function ExportReceiptPage({
   searchParams,
@@ -38,6 +38,8 @@ export default async function ExportReceiptPage({
   const bills = results
     .filter((r): r is PromiseFulfilledResult<Bill> => r.status === "fulfilled")
     .map((r) => r.value)
+    // Only approved bills can be printed (others have no number yet).
+    .filter((b) => approvalOf(b) === "approved")
     .sort(
       (a, b) =>
         new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),

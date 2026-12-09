@@ -31,6 +31,7 @@ export const PERM = {
   productManage: "product:manage",
   stockManage: "stock:manage",
   billFulfillment: "bill.fulfillment:update",
+  billApprove: "bill:approve",
 } as const;
 
 export type Permission = (typeof PERM)[keyof typeof PERM];
