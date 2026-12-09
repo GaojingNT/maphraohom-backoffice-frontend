@@ -1,11 +1,13 @@
 import BottomNav from "@/components/bottom-nav";
 import { getAccess } from "@/lib/auth/access";
+import { getPendingCount } from "@/lib/api/bills";
 import { hasMenu, PERM, reportMenuOf } from "@/lib/permissions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // The nav shows only what the user's role may open (GET /auth/profile
   // role.menus + permissions); the backend enforces it either way.
   const { access, menuKeys } = await getAccess();
+  const pendingCount = access.can(PERM.billApprove) ? await getPendingCount() : 0;
   return (
     <>
       <div className="flex min-h-dvh justify-center bg-frame">
@@ -18,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         reportHref={reportMenuOf(access, menuKeys).href}
         showStock={hasMenu(menuKeys, "stock") && access.can(PERM.stockManage)}
         canPickType={access.showType}
+        pendingCount={pendingCount}
       />
     </>
   );

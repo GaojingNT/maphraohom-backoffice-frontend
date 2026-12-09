@@ -41,7 +41,9 @@ import { useToast } from "@/components/toast-provider";
 import SlipPanel from "@/components/bills/slip-panel";
 import PlatformLogo from "@/components/bills/platform-logo";
 import { ConfirmDelete } from "@/components/ui/overlay";
-import type { Bill, BillSlip } from "@/lib/types";
+import BillApprovalPanel from "@/components/bills/bill-approval-panel";
+import type { Supplier } from "@/lib/api/stock";
+import { APPROVAL_LABEL, approvalOf, type Bill, type BillSlip } from "@/lib/types";
 
 // The user agent never changes, so there's nothing to subscribe to.
 const subscribe = () => () => {};
@@ -67,6 +69,8 @@ export interface BillDetailViewOptions {
   // Admins: the receipt's fulfillment channel / the payment's supplier
   // month.
   showFulfillment?: boolean;
+  // Admins who may approve: the suppliers for the approve channel picker.
+  approval?: { suppliers: Supplier[] };
 }
 
 const FULL_VIEW: BillDetailViewOptions = {
@@ -113,6 +117,10 @@ export default function BillDetailView({
   );
   const quantitySummary = formatQuantityByUnit(bill.items);
   const printHref = `/bills/export/receipt?ids=${bill.id}`;
+  // Only approved bills have a number and may be printed.
+  const status = approvalOf(bill);
+  const approved = status === "approved";
+  const billNoLabel = bill.receiptNo ? `#${bill.receiptNo}` : `(${APPROVAL_LABEL[status]})`;
   const creatorName = bill.createdBy
     ? [bill.createdBy.firstName, bill.createdBy.lastName]
         .filter(Boolean)
@@ -169,7 +177,7 @@ export default function BillDetailView({
     setDeleting(true);
     try {
       await deleteBill(bill.id);
-      showToast(`ลบบิล #${bill.receiptNo} แล้ว`);
+      showToast(`ลบบิล ${billNoLabel} แล้ว`);
       router.push("/");
     } catch (err) {
       setDeleting(false);
@@ -196,7 +204,7 @@ export default function BillDetailView({
 
   async function handleShare() {
     const url = window.location.href;
-    const title = `${config.title} ${bill.receiptNo} · ${bill.customerName}`;
+    const title = `${config.title} ${billNoLabel} · ${bill.customerName}`;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -363,7 +371,9 @@ export default function BillDetailView({
               {config.title}
             </span>
             <span className="mk-hero__no">
-              เล่มที่ {bill.bookNo} · เลขที่ {bill.receiptNo}
+              {bill.bookNo
+                ? `เล่มที่ ${bill.bookNo} · เลขที่ ${bill.receiptNo}`
+                : "ยังไม่มีเลขที่"}
             </span>
           </div>
           <div className="num mt-2.5 text-[34px] leading-10 font-bold text-(--type-text)">
@@ -375,6 +385,14 @@ export default function BillDetailView({
               <span className="mk-badge bg-error-100! text-error!">
                 <Trash2 />
                 ยกเลิกแล้ว
+              </span>
+            )}
+            {!approved && (
+              <span
+                className={`mk-badge ${status === "rejected" ? "bg-error-100! text-error!" : "bg-warning-100! text-warning-700!"}`}
+              >
+                <TriangleAlert />
+                {APPROVAL_LABEL[status]}
               </span>
             )}
             {slips.length > 0 ? (
@@ -420,6 +438,12 @@ export default function BillDetailView({
             )}
           </div>
         </div>
+
+        <BillApprovalPanel
+          bill={bill}
+          approval={view.approval}
+          onDecided={(next) => setBill(next)}
+        />
 
         {/* ② Slip right under the hero — the thing owners come here for */}
         <SlipPanel
@@ -547,14 +571,16 @@ export default function BillDetailView({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => setConfirmDeleteOpen(true)}
-          className="mk-btn mk-btn--danger-ghost mk-btn--block"
-        >
-          <Trash2 />
-          ลบบิลนี้
-        </button>
+        {view.canDelete && (
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteOpen(true)}
+            className="mk-btn mk-btn--danger-ghost mk-btn--block"
+          >
+            <Trash2 />
+            ลบบิลนี้
+          </button>
+        )}
       </div>
 
       {/* ⑥ Sticky actions — share (into LINE) + print, always in reach */}
@@ -570,16 +596,17 @@ export default function BillDetailView({
         <button
           type="button"
           onClick={handlePrint}
+          disabled={!approved}
           className="mk-btn mk-btn--type mk-btn--lg flex-1"
         >
           {inAppBrowser ? <ExternalLink /> : <Printer />}
-          {printLabel}
+          {approved ? printLabel : "พิมพ์ได้หลังอนุมัติ"}
         </button>
       </div>
 
       <ConfirmDelete
         open={confirmDeleteOpen}
-        title={`ลบบิล ${bill.receiptNo}?`}
+        title={`ลบบิล ${billNoLabel}?`}
         body={`บิลของ ${bill.customerName} ยอด ${formatBaht(bill.total)} จะถูกลบออกจากรายการ`}
         confirmLabel="ลบบิล"
         busy={deleting}

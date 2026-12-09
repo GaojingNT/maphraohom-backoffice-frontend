@@ -24,7 +24,15 @@ import {
 import { formatBaht } from "@/lib/format";
 import { toNumber } from "@/lib/money";
 import { BILL_TYPE_CONFIG, type BillType } from "@/lib/bill-type";
-import type { Agent, BillListItem, PlatformType, Store } from "@/lib/types";
+import {
+  APPROVAL_LABEL,
+  approvalOf,
+  type Agent,
+  type ApprovalStatus,
+  type BillListItem,
+  type PlatformType,
+  type Store,
+} from "@/lib/types";
 import { Sheet } from "@/components/ui/overlay";
 import BillTypeSheet from "@/components/bills/bill-type-sheet";
 import PlatformLogo from "@/components/bills/platform-logo";
@@ -106,12 +114,19 @@ function timeOf(iso: string): string {
   });
 }
 
+// Only approved bills count in totals — one waiting, sent back or rejected
+// isn't money yet.
+function counts(b: BillListItem) {
+  return approvalOf(b) === "approved";
+}
+
 // Money in minus money out — receipt and payment totals are never simply
 // added together (spec §7 #6).
 function netOf(bills: BillListItem[]) {
   let income = 0;
   let expense = 0;
   for (const b of bills) {
+    if (!counts(b)) continue;
     if (b.type === "receipt") income += toNumber(b.total);
     else expense += toNumber(b.total);
   }
@@ -132,6 +147,8 @@ export interface BillListFilter {
   deleted?: boolean;
   // Channel filter (?fulfillment=, admins).
   fulfillment?: "stock" | "supplier" | "none" | null;
+  // Approval status filter (?approval=) — applied by the server fetch.
+  approval?: ApprovalStatus | null;
 }
 
 // What the viewer may see here. Agents: no store, platform or bill type
@@ -184,6 +201,7 @@ export default function BillListView({
   );
   const createdBy = initialFilter?.createdBy ?? null;
   const fulfillmentFilter = initialFilter?.fulfillment ?? null;
+  const approvalFilter = initialFilter?.approval ?? null;
   const deletedMode = !!initialFilter?.deleted;
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   // Payment bills have no platform — the filter is hidden and ignored there.
@@ -242,7 +260,7 @@ export default function BillListView({
         total:
           typeTab === "all"
             ? netOf(rows).net
-            : rows.reduce((a, b) => a + toNumber(b.total), 0),
+            : rows.filter(counts).reduce((a, b) => a + toNumber(b.total), 0),
       }))
       .sort((a, b) => (a.key < b.key ? 1 : -1));
   }, [base, filterMode, typeTab]);
@@ -276,7 +294,8 @@ export default function BillListView({
   );
 
   const { income, expense, net } = netOf(filtered);
-  const sumTotal = filtered.reduce((a, b) => a + toNumber(b.total), 0);
+  const sumTotal = filtered.filter(counts).reduce((a, b) => a + toNumber(b.total), 0);
+  const waitingCount = filtered.filter((b) => !counts(b)).length;
   const missingSlipCount = filtered.filter((b) => !b.hasSlip).length;
 
   // Rows of this page grouped under a header per day (spec §7 #7).
@@ -385,8 +404,10 @@ export default function BillListView({
   }
 
   function exportTo(kind: "summary" | "receipt") {
-    // Documents list bills oldest → newest (spec S6).
+    // Documents list bills oldest → newest (spec S6). Only approved bills
+    // can be printed.
     const ids = [...selectedBills]
+      .filter(counts)
       .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
       .map((b) => b.id)
       .join(",");
@@ -537,13 +558,22 @@ export default function BillListView({
             <div className="mk-kpi">
               <div className="mk-kpi__l">เฉลี่ย/บิล</div>
               <div className="mk-kpi__v">
-                {formatBaht(filtered.length ? sumTotal / filtered.length : 0)}
+                {formatBaht(
+                  filtered.length - waitingCount
+                    ? sumTotal / (filtered.length - waitingCount)
+                    : 0,
+                )}
               </div>
             </div>
             <div className="mk-kpi">
               <div className="mk-kpi__l">ยังไม่มีสลิป</div>
               <div className="mk-kpi__v">{missingSlipCount} บิล</div>
             </div>
+          </div>
+        )}
+        {waitingCount > 0 && (
+          <div className="mk-caption mt-1.5">
+            ยอดนับเฉพาะบิลที่อนุมัติแล้ว · ไม่รวม {waitingCount} บิลที่ยังไม่อนุมัติ
           </div>
         )}
       </div>
@@ -707,6 +737,29 @@ export default function BillListView({
                 className="mk-chip mk-chip--sm"
                 aria-pressed={fulfillmentFilter === value}
                 onClick={() => setUrlParam("fulfillment", value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {!deletedMode && (
+          <div className="mk-storechips mt-2" role="group" aria-label="กรองตามสถานะอนุมัติ">
+            {(
+              [
+                [null, "ทุกสถานะ"],
+                ["pending", APPROVAL_LABEL.pending],
+                ["returned", APPROVAL_LABEL.returned],
+                ["rejected", APPROVAL_LABEL.rejected],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                className="mk-chip mk-chip--sm"
+                aria-pressed={approvalFilter === value}
+                onClick={() => setUrlParam("approval", value)}
               >
                 {label}
               </button>
@@ -1031,8 +1084,16 @@ function BillRow({
       <span className="mk-billrow__main">
         <span className="mk-billrow__badges">
           <span className="mk-badge mk-badge--type">
-            {view.showType ? `${config.title} ` : ""}#{bill.receiptNo}
+            {view.showType ? `${config.title} ` : ""}
+            {bill.receiptNo ? `#${bill.receiptNo}` : "ยังไม่มีเลขที่"}
           </span>
+          {approvalOf(bill) !== "approved" && (
+            <span
+              className={`mk-badge ${approvalOf(bill) === "rejected" ? "bg-error-100! text-error!" : "bg-warning-100! text-warning-700!"}`}
+            >
+              {APPROVAL_LABEL[approvalOf(bill)]}
+            </span>
+          )}
           {view.showFulfillment && bill.type === "receipt" && !bill.deletedAt && (
             <span
               className={`mk-badge ${bill.fulfillmentType ? "" : "bg-warning-100! text-warning-700!"}`}

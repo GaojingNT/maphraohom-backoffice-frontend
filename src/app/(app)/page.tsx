@@ -30,6 +30,11 @@ export default async function Home(props: PageProps<"/">) {
     (fulfillmentParam === "stock" || fulfillmentParam === "supplier" || fulfillmentParam === "none")
       ? fulfillmentParam
       : null;
+  const approvalParam = first(searchParams.approval);
+  const approval =
+    approvalParam === "pending" || approvalParam === "returned" || approvalParam === "rejected"
+      ? approvalParam
+      : null;
   const deleted =
     access.canViewDeleted && first(searchParams.deleted) === "only"
       ? "only"
@@ -59,8 +64,9 @@ export default async function Home(props: PageProps<"/">) {
     createdBy,
     deleted: deleted === "only",
     fulfillment,
+    approval,
   };
-  const bills = await getBills({ storeId, createdBy, deleted, fulfillment });
+  const bills = await getBills({ storeId, createdBy, deleted, fulfillment, approvalStatus: approval });
   return (
     <BillListView
       bills={bills}

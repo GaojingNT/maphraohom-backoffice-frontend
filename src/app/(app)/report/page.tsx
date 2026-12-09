@@ -7,10 +7,11 @@ import { PERM, reportMenuOf } from "@/lib/permissions";
 
 // Totals are computed from GET /bills, which the backend already limits to
 // the user's own bills for agents — so an agent's report is theirs only.
+// Only approved bills count.
 export default async function ReportPage() {
   const { access, menuKeys } = await requireAnyPermission(PERM.reportView);
   const [bills, stores] = await Promise.all([
-    getBills(),
+    getBills({ approvalStatus: "approved" }),
     access.showStore ? getStores() : Promise.resolve([]),
   ]);
   return (
