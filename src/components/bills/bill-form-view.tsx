@@ -50,6 +50,8 @@ import { subtotalBaht, toNumber, totalBaht } from "@/lib/money";
 import { useToast } from "@/components/toast-provider";
 import { BILL_TYPE_CONFIG, type BillType } from "@/lib/bill-type";
 import type { Bill, PlatformType, Store } from "@/lib/types";
+import type { StockBalance, Supplier } from "@/lib/api/stock";
+import { currentPeriod, periodLabel, shiftPeriod } from "@/lib/period";
 import { ConfirmLeave } from "@/components/ui/overlay";
 
 const BOTTLE_UNIT = "ขวด";
@@ -72,6 +74,8 @@ interface FormErrors {
   customerAddress?: string;
   customerId?: string;
   platformTypeId?: string;
+  fulfillment?: string;
+  settlesPeriod?: string;
   discount?: string;
   shippingFee?: string;
   itemsList?: string;
@@ -96,6 +100,8 @@ function hasErrors(errors: FormErrors): boolean {
     !!errors.customerAddress ||
     !!errors.customerId ||
     !!errors.platformTypeId ||
+    !!errors.fulfillment ||
+    !!errors.settlesPeriod ||
     !!errors.discount ||
     !!errors.shippingFee ||
     !!errors.itemsList ||
@@ -160,6 +166,10 @@ function applyServerFieldErrors(
       next.customerId = "ไม่พบลูกค้ารายนี้";
     } else if (err.field === "platformTypeId") {
       next.platformTypeId = "ช่องทางนี้ใช้ไม่ได้ เลือกใหม่อีกครั้ง";
+    } else if (err.field === "fulfillmentType" || err.field === "fulfillmentSupplierId") {
+      next.fulfillment = "เลือกช่องทางส่งให้ถูกต้อง";
+    } else if (err.field === "settlesSupplierPeriod") {
+      next.settlesPeriod = "ผูกเดือนได้เฉพาะบิลจ่ายเงินให้ผู้รับฝากส่ง";
     }
   }
   return next;
@@ -195,6 +205,7 @@ export default function BillFormView({
   editingBill,
   lockStore = false,
   lockPlatform = false,
+  fulfillment,
 }: {
   type: BillType;
   stores: Store[];
@@ -205,6 +216,10 @@ export default function BillFormView({
   // platform, so neither field is shown or sent.
   lockStore?: boolean;
   lockPlatform?: boolean;
+  // Admins only (bill.fulfillment:update): the suppliers to ship with and
+  // the warehouse balances, for the channel picker (receipt bills) and the
+  // supplier-month link (payment bills). Absent = not shown, not sent.
+  fulfillment?: { suppliers: Supplier[]; stock: StockBalance[] };
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -234,6 +249,18 @@ export default function BillFormView({
   // Edit doesn't touch createdAt at all (not sent in that payload branch).
   const [createdAt, setCreatedAt] = useState(() =>
     toDatetimeLocalValue(new Date()),
+  );
+  // Fulfillment channel of a receipt bill: "stock", "supplier:<id>" or ""
+  // (not chosen yet — required before saving).
+  const [channel, setChannel] = useState<string>(() => {
+    if (editingBill?.fulfillmentType === "stock") return "stock";
+    if (editingBill?.fulfillmentType === "supplier" && editingBill.fulfillmentSupplier)
+      return `supplier:${editingBill.fulfillmentSupplier.id}`;
+    return "";
+  });
+  // Payment bill to a supplier: the month ("YYYY-MM") it pays, or "".
+  const [settlesPeriod, setSettlesPeriod] = useState<string>(
+    editingBill?.settlesSupplierPeriod ?? "",
   );
   const [customerId, setCustomerId] = useState<number | undefined>(
     editingBill?.customerId,
@@ -545,6 +572,39 @@ export default function BillFormView({
     const subtotal = subtotalBaht(it.quantity, it.price);
     return { ...it, product, isNew, unit, subtotal };
   });
+  // Kilograms of coconut meat this bill takes, per product — compared with
+  // the warehouse when the channel is คลัง. On an edit of a bill that
+  // already came from stock, its own kilograms are counted back first.
+  const stockWarnings = (() => {
+    if (!fulfillment || isPayment || channel !== "stock") return [];
+    const need = new Map<number, number>();
+    for (const it of itemsComputed) {
+      if (it.product?.reportGroup !== "coconut_meat") continue;
+      need.set(it.product.id, (need.get(it.product.id) ?? 0) + toNumber(it.quantity));
+    }
+    const ownBack = new Map<number, number>();
+    if (editingBill?.fulfillmentType === "stock") {
+      for (const it of editingBill.items)
+        ownBack.set(it.productId, (ownBack.get(it.productId) ?? 0) + toNumber(it.quantity));
+    }
+    const out: { name: string; have: number; need: number }[] = [];
+    for (const [productId, kg] of need) {
+      const row = fulfillment.stock.find((s) => s.productId === productId);
+      const have = toNumber(row?.balanceKg) + (ownBack.get(productId) ?? 0);
+      if (kg > have) out.push({ name: row?.productName ?? productById.get(productId)?.name ?? "", have, need: kg });
+    }
+    return out;
+  })();
+  const isSupplierCustomer =
+    !!fulfillment && customerId != null && fulfillment.suppliers.some((s) => s.id === customerId);
+  // Months a payment can be linked to: this month and the five before,
+  // plus whatever the bill already carries.
+  const periodOptions = (() => {
+    const list = Array.from({ length: 6 }, (_, i) => shiftPeriod(currentPeriod(), -i));
+    if (settlesPeriod && !list.includes(settlesPeriod)) list.push(settlesPeriod);
+    return list;
+  })();
+
   const subtotalCentsList = itemsComputed.map((it) =>
     Math.round(it.subtotal * 100),
   );
@@ -554,6 +614,7 @@ export default function BillFormView({
   function validate(): FormErrors {
     const next = emptyErrors();
     if (storeId == null && !lockStore) next.storeId = "เลือกร้านก่อน";
+    if (fulfillment && !isPayment && !channel) next.fulfillment = "เลือกช่องทางส่ง";
     if (!customerName.trim())
       next.customerName = `กรอกชื่อ${config.partyLabel}`;
     if (!customerAddress.trim())
@@ -639,6 +700,17 @@ export default function BillFormView({
       items: itemInputs,
       // Receipt bills only. null on edit clears it.
       ...(isPayment || lockPlatform ? {} : { platformTypeId }),
+      // Admins only. Receipt: the channel; payment: the supplier month
+      // ("" clears the link; dropped server-side unless the payee is a
+      // supplier, which the field below only offers for).
+      ...(fulfillment && !isPayment
+        ? channel === "stock"
+          ? { fulfillmentType: "stock" }
+          : { fulfillmentType: "supplier", fulfillmentSupplierId: Number(channel.split(":")[1]) }
+        : {}),
+      ...(fulfillment && isPayment
+        ? { settlesSupplierPeriod: isSupplierCustomer ? settlesPeriod : "" }
+        : {}),
       // Edit never sends this — the backend ignores it on PUT anyway, but
       // omitting it here makes that explicit. An emptied/invalid picker
       // just falls back to the backend's own "now" default rather than
@@ -826,7 +898,62 @@ export default function BillFormView({
         </div>
         )}
 
+        {fulfillment && !isPayment && (
+          <div className={`mk-card mk-card__pad mt-3 ${errors.fulfillment ? "has-error" : ""}`}>
+            <span className="mk-label" id="bill-channel-label">
+              ช่องทางส่ง <span className="req">*</span>
+            </span>
+            <div className="mk-storechips" role="group" aria-labelledby="bill-channel-label">
+              <button
+                type="button"
+                aria-pressed={channel === "stock"}
+                className="mk-chip"
+                onClick={() => {
+                  setDirty(true);
+                  setChannel("stock");
+                  clearError("fulfillment");
+                }}
+              >
+                คลัง
+              </button>
+              {fulfillment.suppliers.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={channel === `supplier:${s.id}`}
+                  className="mk-chip"
+                  onClick={() => {
+                    setDirty(true);
+                    setChannel(`supplier:${s.id}`);
+                    clearError("fulfillment");
+                  }}
+                >
+                  ฝากส่ง · {s.name}
+                </button>
+              ))}
+            </div>
+            {fulfillment.suppliers.length === 0 && (
+              <div className="mk-help">ยังไม่มีผู้รับฝากส่ง — เพิ่มได้ที่ คลัง › ฝากส่ง</div>
+            )}
+            {stockWarnings.length > 0 && (
+              <div className="mk-alert mt-2 bg-warning-100! text-warning-700!">
+                <div>
+                  ของในคลังไม่พอ (ยังบันทึกได้ ยอดคลังจะติดลบ):
+                  {stockWarnings.map((w) => (
+                    <div key={w.name} className="num">
+                      · {w.name}: เหลือ {w.have.toLocaleString("en-US", { maximumFractionDigits: 3 })} กก. บิลนี้ใช้{" "}
+                      {w.need.toLocaleString("en-US", { maximumFractionDigits: 3 })} กก.
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <FieldError message={errors.fulfillment} />
+          </div>
+        )}
+
         {/* Party — before the items, the same order as on the paper bill */}
+
         <h2 className="mk-title mt-6 mb-2">{config.partyLabel}</h2>
         <div className="mk-card mk-card__pad">
           <div
@@ -883,6 +1010,35 @@ export default function BillFormView({
               )}
             <FieldError message={errors.customerName || errors.customerId} />
           </div>
+
+          {isSupplierCustomer && isPayment && (
+            <div className={fieldClass(errors.settlesPeriod)}>
+              <label className="mk-label" htmlFor="bill-settles-period">
+                จ่ายค่าฝากส่งของเดือน <span className="opt">(ไม่บังคับ)</span>
+              </label>
+              <select
+                id="bill-settles-period"
+                value={settlesPeriod}
+                onChange={(e) => {
+                  setDirty(true);
+                  setSettlesPeriod(e.target.value);
+                  clearError("settlesPeriod");
+                }}
+                className="mk-input"
+              >
+                <option value="">— ไม่ผูกกับเดือน —</option>
+                {periodOptions.map((p) => (
+                  <option key={p} value={p}>
+                    {periodLabel(p)}
+                  </option>
+                ))}
+              </select>
+              <div className="mk-help">
+                ผูกแล้ว หน้าสรุปฝากส่งของเดือนนั้นจะขึ้นว่า &quot;จ่ายแล้ว&quot;
+              </div>
+              <FieldError message={errors.settlesPeriod} />
+            </div>
+          )}
 
           <div className={fieldClass(errors.customerAddress)}>
             <label className="mk-label" htmlFor="bill-party-address">

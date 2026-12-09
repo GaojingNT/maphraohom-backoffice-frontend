@@ -23,6 +23,7 @@ export default async function BillDetailPage(props: PageProps<"/bills/[id]">) {
       view={{
         showStore: access.showStore,
         showPlatform: access.showPlatform,
+        showFulfillment: access.can(PERM.billFulfillment),
         canEdit:
           !bill.deletedAt &&
           (access.can(PERM.billUpdateAny) || access.can(PERM.billUpdateOwn)),

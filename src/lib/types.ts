@@ -108,7 +108,13 @@ export interface BillListItem {
   createdBy?: BillCreator | null;
   deletedAt?: string | null;
   deletedBy?: BillCreator | null;
+  // Admins only (absent/null for agents): how the goods go out.
+  fulfillmentType?: FulfillmentType | null;
+  fulfillmentSupplier?: { id: number; name: string } | null;
 }
+
+// A receipt bill's channel: from the warehouse, or shipped by a supplier.
+export type FulfillmentType = "stock" | "supplier";
 
 // A sales platform (GET /platform-types) a receipt bill can be tagged with.
 export interface PlatformType {
@@ -167,6 +173,11 @@ export interface Bill {
   // ผู้มีอำนาจลงนาม (null when unknown — the space stays blank). Both null
   // on any other bill, whose footer is unchanged.
   agentSigner?: BillSigner | null;
+  // Admins only (null for agents). Receipt: channel (+ supplier); payment:
+  // the supplier month it pays ("YYYY-MM").
+  fulfillmentType?: FulfillmentType | null;
+  fulfillmentSupplier?: { id: number; name: string } | null;
+  settlesSupplierPeriod?: string | null;
   authorizer?: BillSigner | null;
   updatedBy?: number | null;
   deletedAt?: string | null;

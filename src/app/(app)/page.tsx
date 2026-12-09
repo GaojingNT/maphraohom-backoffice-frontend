@@ -24,6 +24,12 @@ export default async function Home(props: PageProps<"/">) {
   const mode = first(searchParams.mode);
   const store = Number(first(searchParams.store));
   const createdByParam = Number(first(searchParams.createdBy));
+  const fulfillmentParam = first(searchParams.fulfillment);
+  const fulfillment =
+    access.can(PERM.billFulfillment) &&
+    (fulfillmentParam === "stock" || fulfillmentParam === "supplier" || fulfillmentParam === "none")
+      ? fulfillmentParam
+      : null;
   const deleted =
     access.canViewDeleted && first(searchParams.deleted) === "only"
       ? "only"
@@ -52,8 +58,9 @@ export default async function Home(props: PageProps<"/">) {
     storeId,
     createdBy,
     deleted: deleted === "only",
+    fulfillment,
   };
-  const bills = await getBills({ storeId, createdBy, deleted });
+  const bills = await getBills({ storeId, createdBy, deleted, fulfillment });
   return (
     <BillListView
       bills={bills}
@@ -67,6 +74,7 @@ export default async function Home(props: PageProps<"/">) {
         showType: access.showType,
         canViewDeleted: access.canViewDeleted,
         showCreator: access.canFilterCreator,
+        showFulfillment: access.can(PERM.billFulfillment),
       }}
     />
   );

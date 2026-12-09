@@ -6,6 +6,7 @@ import { getStores } from "@/lib/api/stores";
 import { getPlatformTypes } from "@/lib/api/platform-types";
 import { requireAnyPermission } from "@/lib/auth/access";
 import { PERM } from "@/lib/permissions";
+import { loadFulfillmentOptions } from "@/lib/api/stock";
 
 export default async function EditBillPage(
   props: PageProps<"/bills/[id]/edit">,
@@ -27,10 +28,11 @@ export default async function EditBillPage(
   // A cancelled bill (visible to bill:view_deleted) can't be edited.
   if (bill.deletedAt) notFound();
 
-  const [stores, products, platforms] = await Promise.all([
+  const [stores, products, platforms, fulfillment] = await Promise.all([
     access.showStore ? getStores() : Promise.resolve([]),
     getProducts(),
     access.showPlatform ? getPlatformTypes() : Promise.resolve([]),
+    access.can(PERM.billFulfillment) ? loadFulfillmentOptions() : Promise.resolve(undefined),
   ]);
 
   return (
@@ -42,6 +44,7 @@ export default async function EditBillPage(
       editingBill={bill}
       lockStore={!access.showStore}
       lockPlatform={!access.showPlatform}
+      fulfillment={fulfillment}
     />
   );
 }

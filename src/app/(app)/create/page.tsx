@@ -4,6 +4,7 @@ import { getProducts } from "@/lib/api/products";
 import { getPlatformTypes } from "@/lib/api/platform-types";
 import { requireAnyPermission } from "@/lib/auth/access";
 import { PERM } from "@/lib/permissions";
+import { loadFulfillmentOptions } from "@/lib/api/stock";
 
 export default async function CreateBillPage(props: PageProps<"/create">) {
   const { access } = await requireAnyPermission(PERM.billCreate);
@@ -16,10 +17,11 @@ export default async function CreateBillPage(props: PageProps<"/create">) {
       : rawType
     : "receipt";
 
-  const [stores, products, platforms] = await Promise.all([
+  const [stores, products, platforms, fulfillment] = await Promise.all([
     access.showStore ? getStores() : Promise.resolve([]),
     getProducts(),
     access.showPlatform ? getPlatformTypes() : Promise.resolve([]),
+    access.can(PERM.billFulfillment) ? loadFulfillmentOptions() : Promise.resolve(undefined),
   ]);
 
   return (
@@ -30,6 +32,7 @@ export default async function CreateBillPage(props: PageProps<"/create">) {
       platforms={platforms}
       lockStore={!access.showStore}
       lockPlatform={!access.showPlatform}
+      fulfillment={fulfillment}
     />
   );
 }
