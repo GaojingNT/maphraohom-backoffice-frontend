@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { BarChart3, Plus, ReceiptText, SlidersHorizontal } from "lucide-react";
+import { BarChart3, Plus, ReceiptText, SlidersHorizontal, Warehouse } from "lucide-react";
 import BillTypeSheet from "@/components/bills/bill-type-sheet";
 import type { BillType } from "@/lib/bill-type";
 
@@ -19,11 +19,14 @@ function hasOwnFooter(pathname: string) {
 export default function BottomNav({
   showCreate,
   reportHref,
+  showStock = false,
   canPickType,
 }: {
   showCreate: boolean;
   // The รายงาน menu (shop overview + agent performance tabs); null hides it.
   reportHref: string | null;
+  // คลัง (admins).
+  showStock?: boolean;
   // Without it (agents) every new bill is a receipt — no type sheet.
   canPickType: boolean;
 }) {
@@ -41,7 +44,8 @@ export default function BottomNav({
   const billsActive = pathname === "/" || pathname.startsWith("/bills");
   const reportActive =
     pathname.startsWith("/report") || pathname.startsWith("/dashboard");
-  const columns = 2 + Number(showCreate) + Number(reportHref != null);
+  const stockActive = pathname.startsWith("/stock");
+  const columns = 2 + Number(showCreate) + Number(reportHref != null) + Number(showStock);
   const adminActive = pathname.startsWith("/admin");
 
   return (
@@ -79,6 +83,14 @@ export default function BottomNav({
               สร้างบิล
             </Link>
           ))}
+        {showStock && (
+          <Link href="/stock" aria-current={stockActive ? "page" : undefined}>
+            <span className="mk-nav__pill">
+              <Warehouse />
+            </span>
+            คลัง
+          </Link>
+        )}
         {reportHref && (
           <Link href={reportHref} aria-current={reportActive ? "page" : undefined}>
             <span className="mk-nav__pill">

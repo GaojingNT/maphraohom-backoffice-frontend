@@ -130,6 +130,8 @@ export interface BillListFilter {
   createdBy?: number | null;
   // Listing cancelled bills (?deleted=only).
   deleted?: boolean;
+  // Channel filter (?fulfillment=, admins).
+  fulfillment?: "stock" | "supplier" | "none" | null;
 }
 
 // What the viewer may see here. Agents: no store, platform or bill type
@@ -141,6 +143,8 @@ export interface BillListViewOptions {
   canViewDeleted: boolean;
   // "Issued by" name on each row (users who can filter by it).
   showCreator?: boolean;
+  // Fulfillment channel on rows + its filter (admins).
+  showFulfillment?: boolean;
 }
 
 const FULL_VIEW: BillListViewOptions = {
@@ -179,6 +183,7 @@ export default function BillListView({
     view.showType ? "all" : "receipt",
   );
   const createdBy = initialFilter?.createdBy ?? null;
+  const fulfillmentFilter = initialFilter?.fulfillment ?? null;
   const deletedMode = !!initialFilter?.deleted;
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   // Payment bills have no platform — the filter is hidden and ignored there.
@@ -686,6 +691,29 @@ export default function BillListView({
           </div>
         )}
 
+        {view.showFulfillment && !deletedMode && typeTab !== "payment" && (
+          <div className="mk-storechips mt-2" role="group" aria-label="กรองตามช่องทางส่ง">
+            {(
+              [
+                [null, "ทุกช่องทางส่ง"],
+                ["stock", "คลัง"],
+                ["supplier", "ฝากส่ง"],
+                ["none", "ยังไม่ระบุช่องทางส่ง"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={label}
+                type="button"
+                className="mk-chip mk-chip--sm"
+                aria-pressed={fulfillmentFilter === value}
+                onClick={() => setUrlParam("fulfillment", value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {showPlatformFilter && (
           <div
             className="mk-storechips mt-2"
@@ -1005,6 +1033,17 @@ function BillRow({
           <span className="mk-badge mk-badge--type">
             {view.showType ? `${config.title} ` : ""}#{bill.receiptNo}
           </span>
+          {view.showFulfillment && bill.type === "receipt" && !bill.deletedAt && (
+            <span
+              className={`mk-badge ${bill.fulfillmentType ? "" : "bg-warning-100! text-warning-700!"}`}
+            >
+              {bill.fulfillmentType === "stock"
+                ? "คลัง"
+                : bill.fulfillmentType === "supplier"
+                  ? `ฝากส่ง${bill.fulfillmentSupplier ? ` · ${bill.fulfillmentSupplier.name}` : ""}`
+                  : "ยังไม่ระบุช่องทาง"}
+            </span>
+          )}
           {bill.deletedAt && (
             <span className="mk-badge bg-error-100! text-error!">
               ยกเลิก{bill.deletedBy ? ` · ${personName(bill.deletedBy)}` : ""}

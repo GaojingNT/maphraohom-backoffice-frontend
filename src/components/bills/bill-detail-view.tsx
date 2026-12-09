@@ -64,6 +64,9 @@ export interface BillDetailViewOptions {
   showPlatform: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  // Admins: the receipt's fulfillment channel / the payment's supplier
+  // month.
+  showFulfillment?: boolean;
 }
 
 const FULL_VIEW: BillDetailViewOptions = {
@@ -72,6 +75,12 @@ const FULL_VIEW: BillDetailViewOptions = {
   canEdit: true,
   canDelete: true,
 };
+
+const THAI_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+function shortPeriod(p: string) {
+  const [y, m] = p.split("-").map(Number);
+  return `${THAI_MONTHS[m - 1]} ${String(y + 543).slice(2)}`;
+}
 
 export default function BillDetailView({
   bill: initialBill,
@@ -228,6 +237,22 @@ export default function BillDetailView({
   const docRows: { label: string; value: string }[] = [
     { label: "รหัสบิล", value: `#${bill.id}` },
     ...(view.showStore ? [{ label: "ร้าน", value: bill.storeName || "—" }] : []),
+    ...(view.showFulfillment && bill.type === "receipt"
+      ? [
+          {
+            label: "ช่องทางส่ง",
+            value:
+              bill.fulfillmentType === "stock"
+                ? "คลัง"
+                : bill.fulfillmentType === "supplier"
+                  ? `ฝากส่ง · ${bill.fulfillmentSupplier?.name ?? "—"}`
+                  : "ยังไม่ระบุ",
+          },
+        ]
+      : []),
+    ...(view.showFulfillment && bill.settlesSupplierPeriod
+      ? [{ label: "จ่ายค่าฝากส่งของเดือน", value: shortPeriod(bill.settlesSupplierPeriod) }]
+      : []),
     { label: "สร้างเมื่อ", value: formatDateFull(bill.createdAt) },
     ...(creatorName ? [{ label: "ออกโดย", value: creatorName }] : []),
     ...(bill.editedAt
@@ -367,6 +392,17 @@ export default function BillDetailView({
               <span className="mk-badge bg-white/70!">
                 <PlatformLogo platform={bill.platformType} size={16} />
                 {bill.platformType.name}
+              </span>
+            )}
+            {view.showFulfillment && bill.type === "receipt" && (
+              <span
+                className={`mk-badge ${bill.fulfillmentType ? "bg-white/70!" : "bg-warning-100! text-warning-700!"}`}
+              >
+                {bill.fulfillmentType === "stock"
+                  ? "คลัง"
+                  : bill.fulfillmentType === "supplier"
+                    ? `ฝากส่ง · ${bill.fulfillmentSupplier?.name ?? ""}`
+                    : "ยังไม่ระบุช่องทางส่ง"}
               </span>
             )}
             {view.showStore && bill.storeName && (

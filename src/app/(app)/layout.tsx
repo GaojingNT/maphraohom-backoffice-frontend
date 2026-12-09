@@ -1,6 +1,6 @@
 import BottomNav from "@/components/bottom-nav";
 import { getAccess } from "@/lib/auth/access";
-import { PERM, reportMenuOf } from "@/lib/permissions";
+import { hasMenu, PERM, reportMenuOf } from "@/lib/permissions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // The nav shows only what the user's role may open (GET /auth/profile
@@ -16,6 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <BottomNav
         showCreate={access.can(PERM.billCreate)}
         reportHref={reportMenuOf(access, menuKeys).href}
+        showStock={hasMenu(menuKeys, "stock") && access.can(PERM.stockManage)}
         canPickType={access.showType}
       />
     </>

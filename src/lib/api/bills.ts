@@ -55,12 +55,14 @@ export async function getBills(
     storeId?: number | null;
     createdBy?: number | null;
     deleted?: "only" | null;
+    fulfillment?: "stock" | "supplier" | "none" | null;
   } = {},
 ): Promise<BillListItem[]> {
   const params = new URLSearchParams({ limit: String(LIST_FETCH_LIMIT) });
   if (filter.storeId != null) params.set("storeId", String(filter.storeId));
   if (filter.createdBy != null) params.set("createdBy", String(filter.createdBy));
   if (filter.deleted) params.set("deleted", filter.deleted);
+  if (filter.fulfillment) params.set("fulfillment", filter.fulfillment);
   const res = await apiFetch(`/bills?${params.toString()}`, {
     cache: "no-store",
   });

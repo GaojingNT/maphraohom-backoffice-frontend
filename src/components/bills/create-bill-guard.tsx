@@ -6,6 +6,7 @@ import BillFormView from "@/components/bills/bill-form-view";
 import { isValidBillType } from "@/lib/bill-type";
 import type { ProductListItem } from "@/lib/api/products";
 import type { PlatformType, Store } from "@/lib/types";
+import type { StockBalance, Supplier } from "@/lib/api/stock";
 
 // Guards /create: `type` must be "receipt" or "payment" — never silently
 // default to receipt, since that would issue the wrong kind of document
@@ -21,6 +22,7 @@ export default function CreateBillGuard({
   platforms,
   lockStore = false,
   lockPlatform = false,
+  fulfillment,
 }: {
   initialType: string | undefined;
   stores: Store[];
@@ -28,6 +30,7 @@ export default function CreateBillGuard({
   platforms: PlatformType[];
   lockStore?: boolean;
   lockPlatform?: boolean;
+  fulfillment?: { suppliers: Supplier[]; stock: StockBalance[] };
 }) {
   const router = useRouter();
 
@@ -49,6 +52,7 @@ export default function CreateBillGuard({
       platforms={platforms}
       lockStore={lockStore}
       lockPlatform={lockPlatform}
+      fulfillment={fulfillment}
     />
   );
 }
