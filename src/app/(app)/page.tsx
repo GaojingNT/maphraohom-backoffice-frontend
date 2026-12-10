@@ -66,7 +66,16 @@ export default async function Home(props: PageProps<"/">) {
     fulfillment,
     approval,
   };
-  const bills = await getBills({ storeId, createdBy, deleted, fulfillment, approvalStatus: approval });
+  // Users without the shop totals (agents) filter by status on the page, so
+  // their summary cards can count every status — fetch all of their bills.
+  const showTotals = access.can(PERM.reportView);
+  const bills = await getBills({
+    storeId,
+    createdBy,
+    deleted,
+    fulfillment,
+    approvalStatus: showTotals ? approval : null,
+  });
   return (
     <BillListView
       bills={bills}
@@ -81,7 +90,7 @@ export default async function Home(props: PageProps<"/">) {
         canViewDeleted: access.canViewDeleted,
         showCreator: access.canFilterCreator,
         showFulfillment: access.can(PERM.billFulfillment),
-        showTotals: access.can(PERM.reportView),
+        showTotals,
       }}
     />
   );
