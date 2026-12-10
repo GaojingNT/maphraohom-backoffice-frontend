@@ -47,8 +47,15 @@ async function renderSheet(sheet: HTMLElement) {
   try {
     const rect = copy.getBoundingClientRect();
     // Row boundaries a page may be cut at (summary rows are break-inside-avoid).
+    // A couple of px above the element, so its top border stays with it.
+    const topOf = (el: HTMLElement) => el.getBoundingClientRect().top - rect.top - 2;
     const cuts = [...copy.querySelectorAll<HTMLElement>(".break-inside-avoid")]
-      .map((el) => el.getBoundingClientRect().top - rect.top)
+      .map(topOf)
+      .filter((y) => y > 0)
+      .sort((a, b) => a - b);
+    // Where a new page must start (break-before-page, e.g. a section).
+    const forced = [...copy.querySelectorAll<HTMLElement>(".break-before-page")]
+      .map(topOf)
       .filter((y) => y > 0)
       .sort((a, b) => a - b);
 
@@ -66,7 +73,7 @@ async function renderSheet(sheet: HTMLElement) {
       windowWidth: Math.ceil(rect.width),
       windowHeight: Math.ceil(rect.height),
     });
-    return { canvas, cssWidth: rect.width, cssHeight: rect.height, cuts };
+    return { canvas, cssWidth: rect.width, cssHeight: rect.height, cuts, forced };
   } finally {
     host.remove();
   }
@@ -79,9 +86,10 @@ function pageRanges(
   pageHeight: number,
   margin: number,
   cuts: number[],
+  forced: number[] = [],
 ): [number, number][] {
   // A sheet sized exactly to A4 can measure a hair over it.
-  if (cssHeight <= pageHeight + 2) return [[0, cssHeight]];
+  if (forced.length === 0 && cssHeight <= pageHeight + 2) return [[0, cssHeight]];
 
   const ranges: [number, number][] = [];
   let start = 0;
@@ -89,12 +97,13 @@ function pageRanges(
   while (start < cssHeight - 1) {
     const usable = first ? pageHeight - margin : pageHeight - 2 * margin;
     const limit = start + usable;
-    if (limit >= cssHeight) {
+    const hard = forced.find((y) => y > start + 1 && y <= limit);
+    if (hard === undefined && limit >= cssHeight) {
       ranges.push([start, cssHeight]);
       break;
     }
     const cut = [...cuts].reverse().find((y) => y > start + 1 && y <= limit);
-    const end = cut ?? limit;
+    const end = hard ?? cut ?? limit;
     ranges.push([start, end]);
     start = end;
     first = false;
@@ -110,13 +119,13 @@ async function eachA4Page(
   onPage: (page: HTMLCanvasElement) => void | Promise<void>,
 ): Promise<void> {
   for (const sheet of sheets) {
-    const { canvas, cssWidth, cssHeight, cuts } = await renderSheet(sheet);
+    const { canvas, cssWidth, cssHeight, cuts, forced } = await renderSheet(sheet);
     const pxPerMm = cssWidth / A4_WIDTH_MM;
     const pageHeight = A4_HEIGHT_MM * pxPerMm;
     const margin = CONTINUATION_MARGIN_MM * pxPerMm;
     const ratio = canvas.width / cssWidth;
 
-    const ranges = pageRanges(cssHeight, pageHeight, margin, cuts);
+    const ranges = pageRanges(cssHeight, pageHeight, margin, cuts, forced);
     for (const [i, [start, end]] of ranges.entries()) {
       const top = i === 0 ? 0 : margin;
       const page = document.createElement("canvas");
