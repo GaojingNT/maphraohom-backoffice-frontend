@@ -81,6 +81,7 @@ export default async function Home(props: PageProps<"/">) {
         canViewDeleted: access.canViewDeleted,
         showCreator: access.canFilterCreator,
         showFulfillment: access.can(PERM.billFulfillment),
+        showTotals: access.can(PERM.reportView),
       }}
     />
   );

@@ -162,6 +162,9 @@ export interface BillListViewOptions {
   showCreator?: boolean;
   // Fulfillment channel on rows + its filter (admins).
   showFulfillment?: boolean;
+  // Money totals (รับ/จ่าย/สุทธิ, ยอดรวม, เฉลี่ย/บิล) — users who may see
+  // the shop's figures (report:view). Agents get bill counts instead.
+  showTotals?: boolean;
 }
 
 const FULL_VIEW: BillListViewOptions = {
@@ -169,6 +172,7 @@ const FULL_VIEW: BillListViewOptions = {
   showPlatform: true,
   showType: true,
   canViewDeleted: false,
+  showTotals: true,
 };
 
 function personName(p: { firstName: string; lastName: string }) {
@@ -297,6 +301,10 @@ export default function BillListView({
   const sumTotal = filtered.filter(counts).reduce((a, b) => a + toNumber(b.total), 0);
   const waitingCount = filtered.filter((b) => !counts(b)).length;
   const missingSlipCount = filtered.filter((b) => !b.hasSlip).length;
+  const awaitingCount = filtered.filter((b) => {
+    const s = approvalOf(b);
+    return s === "pending" || s === "returned";
+  }).length;
 
   // Rows of this page grouped under a header per day (spec §7 #7).
   const groups = useMemo(() => {
@@ -524,7 +532,18 @@ export default function BillListView({
         )}
 
         {/* Summary — always computed from the filtered rows */}
-        {typeTab === "all" ? (
+        {view.showTotals === false ? (
+          <div className="mk-kpis" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
+            <div className="mk-kpi">
+              <div className="mk-kpi__l">รออนุมัติ / แก้ไข</div>
+              <div className="mk-kpi__v">{awaitingCount} บิล</div>
+            </div>
+            <div className="mk-kpi">
+              <div className="mk-kpi__l">ยังไม่มีสลิป</div>
+              <div className="mk-kpi__v">{missingSlipCount} บิล</div>
+            </div>
+          </div>
+        ) : typeTab === "all" ? (
           <div className="mk-kpis">
             <div className="mk-kpi">
               <div className="mk-kpi__l">
@@ -571,7 +590,7 @@ export default function BillListView({
             </div>
           </div>
         )}
-        {waitingCount > 0 && (
+        {view.showTotals !== false && waitingCount > 0 && (
           <div className="mk-caption mt-1.5">
             ยอดนับเฉพาะบิลที่อนุมัติแล้ว · ไม่รวม {waitingCount} บิลที่ยังไม่อนุมัติ
           </div>
