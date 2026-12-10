@@ -9,11 +9,14 @@ export default function ReceiptPrintToolbar({
   pagesLabel,
   fileName,
   slipUrls,
+  notReadyLabel = "กำลังโหลดสลิป…",
 }: {
   title: string;
   pagesLabel: string;
   fileName: string;
+  // Images the sheets show; the PDF waits until they've loaded.
   slipUrls: string[];
+  notReadyLabel?: string;
 }) {
   // Slips must finish loading before window.print() runs, or the print/PDF
   // output shows an empty slip box (ADDENDUM-export.md §6). This is a
@@ -50,7 +53,7 @@ export default function ReceiptPrintToolbar({
         <PrintButton
           fileName={fileName}
           ready={ready}
-          notReadyLabel="กำลังโหลดสลิป…"
+          notReadyLabel={notReadyLabel}
         />
       }
     />

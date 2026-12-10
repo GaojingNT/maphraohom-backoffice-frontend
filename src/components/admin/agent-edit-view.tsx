@@ -42,9 +42,12 @@ function FieldError({ message }: { message?: string }) {
 export default function AgentEditView({
   agent,
   stores,
+  agreementPanel,
 }: {
   agent?: Agent;
   stores: Store[];
+  // The agent agreement (status, bank account, documents) — edit only.
+  agreementPanel?: React.ReactNode;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -153,6 +156,7 @@ export default function AgentEditView({
             {!agent.createdBy && " จะเว้นว่างไว้"}
           </p>
         )}
+        {agreementPanel}
 
         <div className="mk-card mk-card__pad">
           <div className={fieldClass(errors.firstName)}>

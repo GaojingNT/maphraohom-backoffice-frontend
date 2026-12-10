@@ -5,6 +5,7 @@ import { requireAnyPermission } from "@/lib/auth/access";
 import { PERM } from "@/lib/permissions";
 import TopBar, { PageHeading } from "@/components/ui/top-bar";
 import Avatar from "@/components/ui/avatar";
+import { AgreementStatusBadge } from "@/components/admin/agent-agreement-panel";
 
 export default async function AgentListPage() {
   const { access } = await requireAnyPermission(PERM.userView);
@@ -66,6 +67,11 @@ export default async function AgentListPage() {
                       {agent.store?.name ?? "ยังไม่ผูกร้าน"} · {agent.phone || agent.email}
                       {agent.createdBy && ` · สร้างโดย ${agent.createdBy.name}`}
                     </small>
+                    {agent.agreementStatus && (
+                      <span className="mt-1 block">
+                        <AgreementStatusBadge status={agent.agreementStatus} />
+                      </span>
+                    )}
                   </span>
                   <ChevronRight className="mk-billrow__chev" />
                 </Link>

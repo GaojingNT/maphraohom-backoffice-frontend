@@ -23,6 +23,10 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/logout");
     }
+    if (await isAgreementRequired(res)) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/agreement");
+    }
     return res;
   }
 
@@ -40,5 +44,19 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     const { redirect } = await import("next/navigation");
     redirect("/logout");
   }
+  if (await isAgreementRequired(res)) {
+    // An agent who hasn't accepted the agent agreement yet — the backend
+    // refuses everything else until they do.
+    const { redirect } = await import("next/navigation");
+    redirect("/agreement");
+  }
   return res;
+}
+
+// AGR-1001: the agent must accept the agent agreement first. Reads a clone
+// so the caller can still read the body.
+async function isAgreementRequired(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false;
+  const body: { code?: string } | null = await res.clone().json().catch(() => null);
+  return body?.code === "AGR-1001";
 }

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import BottomNav from "@/components/bottom-nav";
 import { getAccess } from "@/lib/auth/access";
 import { getPendingCount } from "@/lib/api/bills";
@@ -6,7 +7,9 @@ import { hasMenu, PERM, reportMenuOf } from "@/lib/permissions";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // The nav shows only what the user's role may open (GET /auth/profile
   // role.menus + permissions); the backend enforces it either way.
-  const { access, menuKeys } = await getAccess();
+  const { profile, access, menuKeys } = await getAccess();
+  // Agents accept the agent agreement before anything else.
+  if (profile.agreementRequired) redirect("/agreement");
   const pendingCount = access.can(PERM.billApprove) ? await getPendingCount() : 0;
   return (
     <>

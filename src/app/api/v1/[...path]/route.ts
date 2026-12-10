@@ -44,6 +44,14 @@ async function forward(
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  // The agent agreement records the signer's IP and device (ข้อ 5.3): pass
+  // on the browser's user agent and the client address the reverse proxy
+  // in front of this app saw.
+  const userAgent = request.headers.get("user-agent");
+  if (userAgent) headers.set("user-agent", userAgent);
+  const forwardedFor =
+    request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip");
+  if (forwardedFor) headers.set("x-forwarded-for", forwardedFor);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const upstream = await fetch(target, {
