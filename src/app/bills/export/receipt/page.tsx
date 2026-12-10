@@ -63,6 +63,9 @@ export default async function ExportReceiptPage({
       customerName: b.customerName,
       customerAddress: b.customerAddress,
       customerPhone: b.customerPhone,
+      customerShopBranch: b.customerShopBranch?.trim() ?? "",
+      customerPhone2: b.customerPhone2?.trim() ?? "",
+      customerNote: b.customerNote?.trim() ?? "",
       items: b.items.map((it, i) => ({
         id: it.id,
         no: String(i + 1).padStart(2, "0"),
@@ -223,13 +226,23 @@ export default async function ExportReceiptPage({
                         </div>
                         <div className="mt-[7px] text-[13px] leading-[1.35] font-bold">
                           {rc.customerName}
+                          {rc.customerShopBranch && (
+                            <span className="ml-1.5 text-[10.5px] font-semibold text-[#4a544d]">
+                              ({rc.customerShopBranch})
+                            </span>
+                          )}
                         </div>
                         <div className="mt-1 text-[9.5px] leading-[1.5] text-[#4a544d]">
                           {rc.customerAddress}
                         </div>
-                        {rc.customerPhone && (
+                        {(rc.customerPhone || rc.customerPhone2) && (
                           <div className="font-num mt-0.5 text-[9.5px] leading-[1.5] text-[#4a544d]">
-                            โทร {rc.customerPhone}
+                            โทร {[rc.customerPhone, rc.customerPhone2].filter(Boolean).join(" / ")}
+                          </div>
+                        )}
+                        {rc.customerNote && (
+                          <div className="mt-0.5 text-[9.5px] leading-[1.5] whitespace-pre-line text-[#4a544d]">
+                            หมายเหตุ: {rc.customerNote}
                           </div>
                         )}
                       </div>

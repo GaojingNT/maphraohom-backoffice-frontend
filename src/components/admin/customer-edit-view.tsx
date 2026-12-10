@@ -49,6 +49,32 @@ export default function CustomerEditView({
           variant="square"
         />
 
+        {(customer.shopBranch || customer.phone2 || customer.note) && (
+          <div className="mk-card mk-card__pad">
+            <h2 className="mk-title mb-2">ข้อมูลจากบิลล่าสุด</h2>
+            <dl className="flex flex-col gap-1.5 text-sm">
+              {customer.shopBranch && (
+                <div>
+                  <dt className="mk-caption">ชื่อร้าน-สาขา</dt>
+                  <dd>{customer.shopBranch}</dd>
+                </div>
+              )}
+              {customer.phone2 && (
+                <div>
+                  <dt className="mk-caption">เบอร์โทรสำรอง</dt>
+                  <dd className="num">{customer.phone2}</dd>
+                </div>
+              )}
+              {customer.note && (
+                <div>
+                  <dt className="mk-caption">หมายเหตุ</dt>
+                  <dd className="whitespace-pre-line">{customer.note}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )}
+
         <div className="mk-card mk-card__pad">
           <h2 className="mk-title mb-2">เบอร์โทร</h2>
           {phones.length === 0 ? (

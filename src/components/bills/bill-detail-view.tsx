@@ -532,6 +532,9 @@ export default function BillDetailView({
               <span className="mk-caption num">C{bill.customerId}</span>
             )}
           </div>
+          {bill.customerShopBranch && (
+            <div className="mt-1 text-[14px] font-semibold">{bill.customerShopBranch}</div>
+          )}
           {bill.customerAddress && (
             <div className="mt-2 flex items-start gap-3">
               <div className="min-w-0 flex-1 text-[14px] leading-[21px]">
@@ -558,6 +561,22 @@ export default function BillDetailView({
             </a>
           ) : (
             <div className="mk-caption mt-2">ไม่มีเบอร์โทรศัพท์</div>
+          )}
+          {bill.customerPhone2 && (
+            <a
+              href={`tel:${bill.customerPhone2.replace(/[^0-9+]/g, "")}`}
+              className="mk-btn mk-btn--outline mk-btn--block mt-2 justify-start! text-ocean-700!"
+            >
+              <Phone />
+              <span className="num">{bill.customerPhone2}</span>
+              <span className="mk-caption ml-auto">เบอร์สำรอง</span>
+            </a>
+          )}
+          {bill.customerNote && (
+            <div className="mt-2.5 rounded-(--radius-md) bg-sand-100 p-3 text-[14px] leading-[22px] whitespace-pre-line">
+              <span className="mk-caption block">หมายเหตุ{config.partyLabel}</span>
+              {bill.customerNote}
+            </div>
           )}
         </div>
 

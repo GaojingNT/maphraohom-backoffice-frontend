@@ -213,6 +213,10 @@ export interface Bill {
   settlesSupplierPeriod?: string | null;
   // Free text printed on the bill ("" = none).
   note?: string;
+  // Optional counterparty extras ("" = none).
+  customerShopBranch?: string;
+  customerPhone2?: string;
+  customerNote?: string;
   authorizer?: BillSigner | null;
   updatedBy?: number | null;
   deletedAt?: string | null;

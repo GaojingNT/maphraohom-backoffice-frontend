@@ -275,6 +275,10 @@ export default function BillFormView({
     editingBill?.customerId ?? prefill?.customerId,
   );
   const [note, setNote] = useState(editingBill?.note ?? prefill?.note ?? "");
+  // Optional counterparty extras — prefilled from the picked customer.
+  const [shopBranch, setShopBranch] = useState(editingBill?.customerShopBranch ?? "");
+  const [phone2, setPhone2] = useState(editingBill?.customerPhone2 ?? "");
+  const [customerNote, setCustomerNote] = useState(editingBill?.customerNote ?? "");
   // Receipt bills only — optional sales platform.
   const [platformTypeId, setPlatformTypeId] = useState<number | null>(
     editingBill?.platformTypeId ?? null,
@@ -444,6 +448,9 @@ export default function BillFormView({
     setDirty(true);
     setCustomerName(customer.name);
     setCustomerId(customer.id);
+    setShopBranch(customer.shopBranch ?? "");
+    setPhone2(customer.phone2 ?? "");
+    setCustomerNote(customer.note ?? "");
     setShowCustomerSuggestions(false);
     setCustomerSuggestions([]);
     setAddressOptions([]);
@@ -714,6 +721,9 @@ export default function BillFormView({
       customerName: customerName.trim(),
       customerAddress: customerAddress.trim(),
       customerPhone: customerPhone.trim(),
+      customerShopBranch: shopBranch.trim(),
+      customerPhone2: phone2.trim(),
+      customerNote: customerNote.trim(),
       discount: discount || "0",
       shippingFee: shippingFee || "0",
       items: itemInputs,
@@ -1026,6 +1036,7 @@ export default function BillFormView({
                     <b>{c.name}</b>
                     <small>
                       C{c.id}
+                      {c.shopBranch ? ` · ${c.shopBranch}` : ""}
                       {c.phone ? ` · ${c.phone}` : ""}
                     </small>
                   </button>
@@ -1070,6 +1081,24 @@ export default function BillFormView({
               <FieldError message={errors.settlesPeriod} />
             </div>
           )}
+
+          <div className="mk-field">
+            <label className="mk-label" htmlFor="bill-party-shop">
+              ชื่อร้าน-สาขา <span className="opt">(ไม่บังคับ · ไม่มีก็เว้นว่าง)</span>
+            </label>
+            <input
+              id="bill-party-shop"
+              value={shopBranch}
+              maxLength={255}
+              onChange={(e) => {
+                setDirty(true);
+                setShopBranch(e.target.value);
+              }}
+              placeholder="เช่น ร้านป้ามาลี สาขาตลาดน้ำ"
+              autoComplete="off"
+              className="mk-input"
+            />
+          </div>
 
           <div className={fieldClass(errors.customerAddress)}>
             <label className="mk-label" htmlFor="bill-party-address">
@@ -1155,6 +1184,45 @@ export default function BillFormView({
               autoComplete="off"
               className="mk-input num"
             />
+          </div>
+
+          <div className="mk-field">
+            <label className="mk-label" htmlFor="bill-party-phone2">
+              เบอร์โทรสำรอง <span className="opt">(ไม่บังคับ)</span>
+            </label>
+            <input
+              id="bill-party-phone2"
+              value={phone2}
+              maxLength={50}
+              onChange={(e) => {
+                setDirty(true);
+                setPhone2(e.target.value);
+              }}
+              type="tel"
+              inputMode="tel"
+              placeholder="เช่น 0898765432"
+              autoComplete="off"
+              className="mk-input num"
+            />
+          </div>
+
+          <div className="mk-field">
+            <label className="mk-label" htmlFor="bill-party-note">
+              หมายเหตุ{config.partyLabel} <span className="opt">(ไม่บังคับ)</span>
+            </label>
+            <textarea
+              id="bill-party-note"
+              value={customerNote}
+              maxLength={500}
+              onChange={(e) => {
+                setDirty(true);
+                setCustomerNote(e.target.value);
+              }}
+              rows={2}
+              placeholder="เช่น ขนส่ง จุดวางของ"
+              className="mk-input"
+            />
+            <div className="mk-help">จำไว้กับ{config.partyLabel}รายนี้ ครั้งหน้าจะเติมให้อัตโนมัติ</div>
           </div>
         </div>
 
