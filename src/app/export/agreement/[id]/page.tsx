@@ -159,7 +159,7 @@ export default async function AgreementExportPage(props: {
                 <p key={t} className={p}>{t}</p>
               ))}
               {text.sections.map((s) => (
-                <section key={s.title}>
+                <section key={s.title} className={s.pageBreakBefore ? "break-before-page" : undefined}>
                   <div className="mt-3.5 mb-1.5 text-[13px] font-bold break-inside-avoid">{s.title}</div>
                   {s.clauses.map((c) => (
                     <p
@@ -172,27 +172,29 @@ export default async function AgreementExportPage(props: {
                   ))}
                   {s.bankDetails && (
                     <>
-                      <div className="my-1.5 grid grid-cols-[1fr_150px_150px] items-start gap-3.5 rounded-md border border-[rgba(22,33,26,0.2)] px-3 py-2.5 break-inside-avoid">
-                        <dl className="m-0 grid grid-cols-[112px_1fr] gap-x-2.5 gap-y-[2px] text-[11px]">
+                      <div className="my-1.5 flex flex-col gap-3 rounded-md border border-[rgba(22,33,26,0.2)] px-3.5 py-3 break-inside-avoid">
+                        <dl className="m-0 grid grid-cols-[100px_1fr_100px_1fr] gap-x-2.5 gap-y-[2px] text-[11px]">
                           <Kv k="ชื่อธนาคาร" v={d.bankName} />
                           <Kv k="สาขาธนาคาร" v={d.bankBranch} />
                           <Kv k="เลขที่บัญชีธนาคาร" v={<b>{formatAccountNo(d.bankAccountNo)}</b>} num />
                           <Kv k="ชื่อบัญชี" v={d.bankAccountName} />
                         </dl>
-                        {[
-                          [d.bankBookImageUrl, "แนบ 1: หน้าสมุดบัญชีธนาคาร"],
-                          [d.idCardImageUrl, "แนบ 2: บัตรประจำตัวประชาชน"],
-                        ].map(([url, label]) => (
-                          <div key={label}>
-                            {url ? (
-                              // eslint-disable-next-line @next/next/no-img-element -- private document via the API gateway
-                              <img src={url} alt={label} className="h-[100px] w-full rounded border border-[#d6d2c8] object-contain" />
-                            ) : (
-                              <div className="h-[100px] rounded border border-[#d6d2c8] bg-[#f4f1ea]" />
-                            )}
-                            <div className="mt-[3px] text-[9.5px] text-[#6b746d]">{label}</div>
-                          </div>
-                        ))}
+                        <div className="grid grid-cols-2 gap-3.5">
+                          {[
+                            [d.bankBookImageUrl, "แนบ 1: หน้าสมุดบัญชีธนาคาร"],
+                            [d.idCardImageUrl, "แนบ 2: บัตรประจำตัวประชาชน"],
+                          ].map(([url, label]) => (
+                            <div key={label}>
+                              {url ? (
+                                // eslint-disable-next-line @next/next/no-img-element -- private document via the API gateway
+                                <img src={url} alt={label} className="h-[340px] w-full rounded border border-[#d6d2c8] bg-[#f4f1ea] object-contain" />
+                              ) : (
+                                <div className="h-[340px] rounded border border-[#d6d2c8] bg-[#f4f1ea]" />
+                              )}
+                              <div className="mt-1 text-[10px] text-[#6b746d]">{label}</div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                       <p className="mb-1 break-inside-avoid">{record.certifyBank ? "☑" : "☐"} {text.certifyBank}</p>
                     </>
