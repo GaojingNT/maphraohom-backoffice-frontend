@@ -516,6 +516,12 @@ export default function BillDetailView({
               <span className="num text-[22px]!">{formatBaht(bill.total)}</span>
             </div>
           </div>
+          {bill.note?.trim() && (
+            <div className="mt-3 rounded-(--radius-md) bg-sand-100 p-3 text-[14px] leading-[22px] whitespace-pre-line">
+              <span className="mk-caption block">หมายเหตุ</span>
+              {bill.note}
+            </div>
+          )}
         </div>
 
         {/* ④ Party — tap to call, copy the address */}

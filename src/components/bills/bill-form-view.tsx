@@ -51,7 +51,9 @@ import { useToast } from "@/components/toast-provider";
 import { BILL_TYPE_CONFIG, type BillType } from "@/lib/bill-type";
 import type { Bill, PlatformType, Store } from "@/lib/types";
 import type { StockBalance, Supplier } from "@/lib/api/stock";
-import { currentPeriod, periodLabel, shiftPeriod } from "@/lib/period";
+import { currentPeriod, settleKeyLabel, shiftPeriod } from "@/lib/period";
+import type { PaymentPrefill } from "@/lib/supplier-payment";
+import CustomerAvatar from "@/components/customers/customer-avatar";
 import { ConfirmLeave } from "@/components/ui/overlay";
 
 const BOTTLE_UNIT = "ขวด";
@@ -78,6 +80,7 @@ interface FormErrors {
   settlesPeriod?: string;
   discount?: string;
   shippingFee?: string;
+  note?: string;
   itemsList?: string;
   items: Record<
     string,
@@ -170,6 +173,8 @@ function applyServerFieldErrors(
       next.fulfillment = "เลือกช่องทางส่งให้ถูกต้อง";
     } else if (err.field === "settlesSupplierPeriod") {
       next.settlesPeriod = "ผูกเดือนได้เฉพาะบิลจ่ายเงินให้ผู้รับฝากส่ง";
+    } else if (err.field === "note") {
+      next.note = "หมายเหตุยาวเกิน 500 ตัวอักษร";
     }
   }
   return next;
@@ -206,6 +211,7 @@ export default function BillFormView({
   lockStore = false,
   lockPlatform = false,
   fulfillment,
+  prefill,
 }: {
   type: BillType;
   stores: Store[];
@@ -220,6 +226,8 @@ export default function BillFormView({
   // the warehouse balances, for the channel picker (receipt bills) and the
   // supplier-month link (payment bills). Absent = not shown, not sent.
   fulfillment?: { suppliers: Supplier[]; stock: StockBalance[] };
+  // Create only: a payment bill started from a supplier statement.
+  prefill?: PaymentPrefill;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -258,13 +266,15 @@ export default function BillFormView({
       return `supplier:${editingBill.fulfillmentSupplier.id}`;
     return "";
   });
-  // Payment bill to a supplier: the month ("YYYY-MM") it pays, or "".
+  // Payment bill to a supplier: the statement it pays — a month
+  // ("YYYY-MM") or a date range ("YYYY-MM-DD..YYYY-MM-DD") — or "".
   const [settlesPeriod, setSettlesPeriod] = useState<string>(
-    editingBill?.settlesSupplierPeriod ?? "",
+    editingBill?.settlesSupplierPeriod ?? prefill?.settlesPeriod ?? "",
   );
   const [customerId, setCustomerId] = useState<number | undefined>(
-    editingBill?.customerId,
+    editingBill?.customerId ?? prefill?.customerId,
   );
+  const [note, setNote] = useState(editingBill?.note ?? prefill?.note ?? "");
   // Receipt bills only — optional sales platform.
   const [platformTypeId, setPlatformTypeId] = useState<number | null>(
     editingBill?.platformTypeId ?? null,
@@ -281,20 +291,29 @@ export default function BillFormView({
           quantity: it.quantity,
           price: it.price,
         }))
-      : [createFormItem("init0")],
+      : prefill && prefill.items.length > 0
+        ? prefill.items.map((it, idx) => ({
+            key: `init${idx}`,
+            productId: it.productId,
+            typedName: it.productName,
+            unit: it.unit,
+            quantity: it.quantity,
+            price: "",
+          }))
+        : [createFormItem("init0")],
   );
   const [customerName, setCustomerName] = useState(
-    editingBill?.customerName ?? "",
+    editingBill?.customerName ?? prefill?.customerName ?? "",
   );
   const [customerAddress, setCustomerAddress] = useState(
-    editingBill?.customerAddress ?? "",
+    editingBill?.customerAddress ?? prefill?.customerAddress ?? "",
   );
   const [customerPhone, setCustomerPhone] = useState(
-    editingBill?.customerPhone ?? "",
+    editingBill?.customerPhone ?? prefill?.customerPhone ?? "",
   );
   const [discount, setDiscount] = useState(editingBill?.discount ?? "");
   const [shippingFee, setShippingFee] = useState(
-    editingBill?.shippingFee ?? "",
+    editingBill?.shippingFee ?? prefill?.shippingFee ?? "",
   );
   const [pendingSlips, setPendingSlips] = useState<PendingSlip[]>([]);
   const pendingSlipsRef = useRef<PendingSlip[]>([]);
@@ -478,18 +497,18 @@ export default function BillFormView({
     clearItemError(key, "productId");
     // Prefill price only when the row doesn't already have one typed.
     const row = items.find((it) => it.key === key);
-    const prefill =
+    const lastPrice =
       row && productId != null && (storeId != null || lockStore) && !row.price
         ? lastPrices.get(productId)
         : undefined;
-    if (prefill) setAutoFilled(true);
+    if (lastPrice) setAutoFilled(true);
     setItems((prev) =>
       prev.map((it) =>
         it.key === key
           ? {
               ...it,
               productId,
-              price: prefill ?? it.price,
+              price: lastPrice ?? it.price,
               // Payment bills start a picked product in the unit it was last
               // billed in; the user can still change it for this bill.
               unit:
@@ -698,6 +717,7 @@ export default function BillFormView({
       discount: discount || "0",
       shippingFee: shippingFee || "0",
       items: itemInputs,
+      note: note.trim(),
       // Receipt bills only. null on edit clears it.
       ...(isPayment || lockPlatform ? {} : { platformTypeId }),
       // Admins only. Receipt: the channel; payment: the supplier month
@@ -931,13 +951,14 @@ export default function BillFormView({
                   key={s.id}
                   type="button"
                   aria-pressed={channel === `supplier:${s.id}`}
-                  className="mk-chip"
+                  className="mk-chip flex-row! items-center gap-2 ps-2!"
                   onClick={() => {
                     setDirty(true);
                     setChannel(`supplier:${s.id}`);
                     clearError("fulfillment");
                   }}
                 >
+                  <CustomerAvatar name={s.name} image={s.image} size={22} />
                   ฝากส่ง · {s.name}
                 </button>
               ))}
@@ -1024,7 +1045,7 @@ export default function BillFormView({
           {isSupplierCustomer && isPayment && (
             <div className={fieldClass(errors.settlesPeriod)}>
               <label className="mk-label" htmlFor="bill-settles-period">
-                จ่ายค่าฝากส่งของเดือน <span className="opt">(ไม่บังคับ)</span>
+                จ่ายค่าฝากส่งของ <span className="opt">(ไม่บังคับ)</span>
               </label>
               <select
                 id="bill-settles-period"
@@ -1036,15 +1057,15 @@ export default function BillFormView({
                 }}
                 className="mk-input"
               >
-                <option value="">— ไม่ผูกกับเดือน —</option>
+                <option value="">— ไม่ผูกกับสรุปฝากส่ง —</option>
                 {periodOptions.map((p) => (
                   <option key={p} value={p}>
-                    {periodLabel(p)}
+                    {settleKeyLabel(p)}
                   </option>
                 ))}
               </select>
               <div className="mk-help">
-                ผูกแล้ว หน้าสรุปฝากส่งของเดือนนั้นจะขึ้นว่า &quot;จ่ายแล้ว&quot;
+                ผูกแล้ว หน้าสรุปฝากส่งของช่วงนั้นจะขึ้นว่า &quot;จ่ายแล้ว&quot;
               </div>
               <FieldError message={errors.settlesPeriod} />
             </div>
@@ -1331,6 +1352,25 @@ export default function BillFormView({
               </div>
               <FieldError message={errors.shippingFee} />
             </div>
+          </div>
+
+          <div className={`${fieldClass(errors.note)} mt-3`}>
+            <label className="mk-label" htmlFor="bill-note">
+              หมายเหตุ <span className="opt">(ไม่บังคับ · แสดงบนบิล)</span>
+            </label>
+            <textarea
+              id="bill-note"
+              value={note}
+              maxLength={500}
+              onChange={(e) => {
+                setDirty(true);
+                setNote(e.target.value);
+                clearError("note");
+              }}
+              className="mk-input"
+              rows={2}
+            />
+            <FieldError message={errors.note} />
           </div>
 
           {/* Slip — create only; edit manages the slip from the detail page */}

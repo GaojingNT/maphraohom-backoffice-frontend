@@ -132,7 +132,9 @@ export default function StockView({
 
         <div className="mk-card mk-card__pad">
           <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="mk-title">คงเหลือ</h2>
+            <h2 className="mk-title">
+              คงเหลือ <span className="mk-caption font-normal">· เรียงตามรับเข้า+ขายออกมากสุด</span>
+            </h2>
             <span className={`num font-bold ${totalKg < 0 ? "text-error" : ""}`}>รวม {formatKg(totalKg)}</span>
           </div>
           {balances.length === 0 ? (

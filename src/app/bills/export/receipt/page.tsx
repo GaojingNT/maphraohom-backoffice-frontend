@@ -73,6 +73,7 @@ export default async function ExportReceiptPage({
       })),
       itemCountLabel: `${b.items.length} รายการ`,
       quantitySummary: formatQuantityByUnit(b.items),
+      note: b.note?.trim() ?? "",
       totals: [
         { label: "รวมราคาสินค้า", value: formatBaht(itemsTotal) },
         {
@@ -294,6 +295,12 @@ export default async function ExportReceiptPage({
                           {rc.quantitySummary ? `${rc.quantitySummary} · ` : ""}
                           {rc.itemCountLabel}
                         </div>
+                        {rc.note && (
+                          <div className="mt-2 text-[9px] leading-[1.5] whitespace-pre-line text-[#16211a]">
+                            <span className="font-bold">หมายเหตุ: </span>
+                            {rc.note}
+                          </div>
+                        )}
                       </div>
                       <div>
                         {rc.totals.map((t) => (

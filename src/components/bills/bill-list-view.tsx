@@ -19,7 +19,11 @@ import {
   Plus,
   Search,
   SearchX,
+  SlidersHorizontal,
   SquareCheck,
+  Store as StoreIcon,
+  Truck,
+  UserRound,
   X,
 } from "lucide-react";
 import { formatBaht } from "@/lib/format";
@@ -53,6 +57,20 @@ function matchesPlatform(bill: BillListItem, filter: PlatformFilter) {
 }
 
 type TypeTab = "all" | BillType;
+
+const APPROVAL_OPTIONS = [
+  [null, "ทุกสถานะ"],
+  ["pending", APPROVAL_LABEL.pending],
+  ["returned", APPROVAL_LABEL.returned],
+  ["rejected", APPROVAL_LABEL.rejected],
+] as const;
+
+const FULFILLMENT_OPTIONS = [
+  [null, "ทุกช่องทางส่ง"],
+  ["stock", "คลัง"],
+  ["supplier", "ฝากส่ง"],
+  ["none", "ยังไม่ระบุช่องทางส่ง"],
+] as const;
 export type FilterMode = "all" | "day" | "month" | "year";
 type SearchBy = "customer_name" | "customer_address";
 
@@ -233,6 +251,10 @@ export default function BillListView({
     initialFilter?.period ?? null,
   );
   const [typeSheetOpen, setTypeSheetOpen] = useState(false);
+  // Admins (who see the shop's totals) get the search box + ตัวกรอง sheet
+  // with removable chips; agents keep the compact bar and their cards.
+  const newFilters = view.showTotals !== false;
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Selection mode (ADDENDUM-export.md §1) — `selected` is keyed by bill id
   // and deliberately untouched by page/search/filter changes, so a
@@ -287,13 +309,15 @@ export default function BillListView({
     const q = search.trim().toLowerCase();
     if (q) {
       rows = rows.filter((b) =>
-        (searchBy === "customer_name" ? b.customerName : b.customerAddress)
-          .toLowerCase()
-          .includes(q),
+        newFilters
+          ? b.customerName.toLowerCase().includes(q) || b.customerAddress.toLowerCase().includes(q)
+          : (searchBy === "customer_name" ? b.customerName : b.customerAddress)
+              .toLowerCase()
+              .includes(q),
       );
     }
     return rows;
-  }, [base, filterMode, activePeriodKey, search, searchBy]);
+  }, [base, filterMode, activePeriodKey, search, searchBy, newFilters]);
   // Agents get every bill of theirs and filter by status here (the page
   // skips ?approval= on the fetch for them), so the cards' counts stay real.
   const clientApproval = view.showTotals === false ? approvalFilter : null;
@@ -377,6 +401,23 @@ export default function BillListView({
     });
   }
 
+  // Clears every filter in one navigation (the URL ones refetch once).
+  function clearAllFilters() {
+    setFilterMode("all");
+    setFilterPeriod(null);
+    setPlatformFilter("all");
+    resetPage();
+    const params = new URLSearchParams(searchParams.toString());
+    for (const key of ["store", "createdBy", "fulfillment", "approval"]) params.delete(key);
+    if (params.toString() === searchParams.toString()) return;
+    const query = params.toString();
+    startTransition(() => {
+      setShownStoreId(null);
+      setStoreLoading(true);
+      router.push(query ? `/?${query}` : "/", { scroll: false });
+    });
+  }
+
   function openCreate() {
     if (view.showType) setTypeSheetOpen(true);
     else router.push("/create?type=receipt");
@@ -440,6 +481,53 @@ export default function BillListView({
   const periodLabel = periodActive
     ? periodLabelOf(activePeriodKey!, filterMode)
     : "ทุกช่วงเวลา";
+
+  // What's applied, as removable chips beside the ตัวกรอง button (admin).
+  const activeFilters: { key: string; label: string; icon?: React.ReactNode; clear: () => void }[] = [];
+  if (periodActive) {
+    activeFilters.push({
+      key: "period",
+      label: periodLabel,
+      icon: <CalendarDays />,
+      clear: () => {
+        setFilterMode("all");
+        setFilterPeriod(null);
+        resetPage();
+      },
+    });
+  }
+  const shownStore = shownStoreId != null ? stores.find((s) => s.id === shownStoreId) : undefined;
+  if (shownStore) {
+    activeFilters.push({ key: "store", label: shownStore.name, icon: <StoreIcon />, clear: () => selectStore(null) });
+  }
+  const creator = createdBy != null ? agents.find((a) => a.id === createdBy) : undefined;
+  if (createdBy != null) {
+    activeFilters.push({
+      key: "createdBy",
+      label: creator ? personName(creator) : "ผู้ออกบิล",
+      icon: <UserRound />,
+      clear: () => setUrlParam("createdBy", null),
+    });
+  }
+  if (approvalFilter && !deletedMode) {
+    activeFilters.push({ key: "approval", label: APPROVAL_LABEL[approvalFilter], clear: () => setUrlParam("approval", null) });
+  }
+  if (fulfillmentFilter && view.showFulfillment && !deletedMode) {
+    const label = FULFILLMENT_OPTIONS.find(([v]) => v === fulfillmentFilter)?.[1] ?? "";
+    activeFilters.push({ key: "fulfillment", label, icon: <Truck />, clear: () => setUrlParam("fulfillment", null) });
+  }
+  if (showPlatformFilter && platformFilter !== "all") {
+    const p = platformFilter === "none" ? null : platforms.find((x) => x.id === platformFilter);
+    activeFilters.push({
+      key: "platform",
+      label: p ? p.name : "ไม่ระบุช่องทาง",
+      icon: p ? <PlatformLogo platform={p} size={16} /> : undefined,
+      clear: () => {
+        setPlatformFilter("all");
+        resetPage();
+      },
+    });
+  }
 
   return (
     <div className="flex flex-1 flex-col pb-24">
@@ -655,6 +743,69 @@ export default function BillListView({
       </div>
 
       {/* Sticky search / filter bar */}
+      {newFilters ? (
+        <div className="mk-sticky mt-3">
+          <div className="mk-filterbar">
+            <div className="mk-input-wrap" role="search">
+              <Search className="mk-filterbar__ic" aria-hidden />
+              <input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  resetPage();
+                }}
+                aria-label="ค้นหาชื่อลูกค้าหรือที่อยู่"
+                placeholder="ค้นหาชื่อลูกค้า, ที่อยู่"
+                className="mk-input"
+                enterKeyHint="search"
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="mk-affix"
+                  aria-label="ล้างคำค้น"
+                  onClick={() => {
+                    setSearch("");
+                    resetPage();
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              className={`mk-filterbtn ${activeFilters.length > 0 ? "is-set" : ""}`}
+              onClick={() => setFiltersOpen(true)}
+              aria-label={`ตัวกรอง${activeFilters.length ? ` เลือกอยู่ ${activeFilters.length}` : ""}`}
+            >
+              <SlidersHorizontal />
+              ตัวกรอง
+              {activeFilters.length > 0 && <span className="mk-filterbtn__n">{activeFilters.length}</span>}
+            </button>
+          </div>
+          {activeFilters.length > 0 && (
+            <div className="mk-filterchips" role="group" aria-label="ตัวกรองที่เลือก">
+              {activeFilters.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  className="mk-filterchip"
+                  aria-label={`เอาตัวกรอง ${f.label} ออก`}
+                  onClick={f.clear}
+                >
+                  {f.icon}
+                  {f.label}
+                  <X />
+                </button>
+              ))}
+              <button type="button" className="mk-filterclear" onClick={clearAllFilters}>
+                ล้างทั้งหมด
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="mk-sticky mt-3">
         {searchOpen ? (
           <div className="flex flex-col gap-2">
@@ -890,6 +1041,7 @@ export default function BillListView({
         )}
       </div>
 
+      )}
       <div
         aria-busy={storeLoading}
         className={`px-4 pb-6 transition-opacity ${storeLoading ? "opacity-50" : ""}`}
@@ -1068,6 +1220,190 @@ export default function BillListView({
             onClick={() => setFilterOpen(false)}
           >
             ใช้ตัวกรอง
+          </button>
+        </div>
+      </Sheet>
+
+      {/* All filters (admin) — each choice applies right away */}
+      <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} label="ตัวกรอง">
+        <h2 className="mk-h2">ตัวกรอง</h2>
+        <p className="mt-0.5 text-[14px] text-ink-muted">ยอดและจำนวนบิลอัปเดตทันทีที่เลือก</p>
+
+        <section className="mk-filtersec">
+          <h3>ช่วงเวลา</h3>
+          <div className="mk-seg">
+            {FILTER_MODES.map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                className="is-sand"
+                aria-pressed={filterMode === m.key}
+                onClick={() => {
+                  setFilterMode(m.key);
+                  setFilterPeriod(null);
+                  resetPage();
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          {periodsForMode.length > 0 && (
+            <div className="mk-chips mt-2.5">
+              {periodsForMode.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  className="mk-chip"
+                  aria-pressed={p.key === activePeriodKey}
+                  onClick={() => {
+                    setFilterPeriod(p.key);
+                    resetPage();
+                  }}
+                >
+                  <b>{periodLabelOf(p.key, filterMode)}</b>
+                  <small>
+                    {p.count} บิล · {signedBaht(p.total)}
+                  </small>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {stores.length > 1 && (
+          <section className="mk-filtersec">
+            <h3>ร้าน</h3>
+            <div className="mk-storechips">
+              <button type="button" className="mk-chip mk-chip--sm" aria-pressed={shownStoreId == null} onClick={() => selectStore(null)}>
+                ทุกร้าน
+              </button>
+              {stores.map((s) => (
+                <button key={s.id} type="button" className="mk-chip mk-chip--sm" aria-pressed={shownStoreId === s.id} onClick={() => selectStore(s.id)}>
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!deletedMode && (
+          <section className="mk-filtersec">
+            <h3>สถานะอนุมัติ</h3>
+            <div className="mk-storechips">
+              {APPROVAL_OPTIONS.map(([value, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="mk-chip mk-chip--sm"
+                  aria-pressed={approvalFilter === value}
+                  onClick={() => setUrlParam("approval", value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {view.showFulfillment && !deletedMode && typeTab !== "payment" && (
+          <section className="mk-filtersec">
+            <h3>ช่องทางส่ง</h3>
+            <div className="mk-storechips">
+              {FULFILLMENT_OPTIONS.map(([value, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="mk-chip mk-chip--sm"
+                  aria-pressed={fulfillmentFilter === value}
+                  onClick={() => setUrlParam("fulfillment", value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {showPlatformFilter && (
+          <section className="mk-filtersec">
+            <h3>ช่องทางการขาย</h3>
+            <div className="mk-storechips">
+              <button
+                type="button"
+                className="mk-chip mk-chip--sm"
+                aria-pressed={platformFilter === "all"}
+                onClick={() => {
+                  setPlatformFilter("all");
+                  resetPage();
+                }}
+              >
+                ทุกช่องทาง
+              </button>
+              {platforms.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="mk-chip mk-chip--sm"
+                  aria-pressed={platformFilter === p.id}
+                  onClick={() => {
+                    setPlatformFilter(p.id);
+                    resetPage();
+                  }}
+                >
+                  <PlatformLogo platform={p} size={18} />
+                  {p.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="mk-chip mk-chip--sm"
+                aria-pressed={platformFilter === "none"}
+                onClick={() => {
+                  setPlatformFilter("none");
+                  resetPage();
+                }}
+              >
+                ไม่ระบุช่องทาง
+              </button>
+            </div>
+          </section>
+        )}
+
+        {agents.length > 0 && (
+          <section className="mk-filtersec">
+            <h3>ผู้ออกบิล</h3>
+            <div className="mk-storechips">
+              <button type="button" className="mk-chip mk-chip--sm" aria-pressed={createdBy == null} onClick={() => setUrlParam("createdBy", null)}>
+                ทุกคน
+              </button>
+              {agents.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="mk-chip mk-chip--sm"
+                  aria-pressed={createdBy === a.id}
+                  onClick={() => setUrlParam("createdBy", String(a.id))}
+                >
+                  {personName(a)}
+                  {!a.isActive && " (ปิดใช้งาน)"}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="mk-grid2 mt-6">
+          <button
+            type="button"
+            className="mk-btn mk-btn--outline mk-btn--lg text-error!"
+            disabled={activeFilters.length === 0}
+            onClick={clearAllFilters}
+          >
+            ล้างทั้งหมด
+          </button>
+          <button type="button" className="mk-btn mk-btn--primary mk-btn--lg" onClick={() => setFiltersOpen(false)}>
+            ดู {filtered.length.toLocaleString("en-US")} บิล
           </button>
         </div>
       </Sheet>

@@ -211,6 +211,8 @@ export interface Bill {
   fulfillmentType?: FulfillmentType | null;
   fulfillmentSupplier?: { id: number; name: string } | null;
   settlesSupplierPeriod?: string | null;
+  // Free text printed on the bill ("" = none).
+  note?: string;
   authorizer?: BillSigner | null;
   updatedBy?: number | null;
   deletedAt?: string | null;

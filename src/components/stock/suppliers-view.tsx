@@ -8,6 +8,9 @@ import { searchCustomers, type CustomerListItem } from "@/lib/api/customers";
 import { setSupplier, type Supplier } from "@/lib/api/stock";
 import { useToast } from "@/components/toast-provider";
 import { ConfirmDelete, Sheet } from "@/components/ui/overlay";
+import CustomerAvatar from "@/components/customers/customer-avatar";
+import { formatBaht } from "@/lib/format";
+import { toNumber } from "@/lib/money";
 
 // Suppliers (ฝากส่ง) are customers ticked as "ships for us". Each one is a
 // channel on receipt bills and has a monthly statement.
@@ -96,12 +99,12 @@ export default function SuppliersView({ suppliers, tabs }: { suppliers: Supplier
           <div className="mk-rows">
             {suppliers.map((s) => (
               <div key={s.id} className="mk-menurow">
-                <span className="mk-menurow__ic">
-                  <Truck />
-                </span>
+                <CustomerAvatar name={s.name} image={s.image} size={40} />
                 <Link href={`/stock/suppliers/${s.id}`} className="mk-menurow__t">
                   <b className="truncate">{s.name}</b>
-                  <small>ดูสรุปยอดรายเดือน</small>
+                  <small className="num">
+                    C{s.id} · {toNumber(s.shippingRate) ? `ค่าส่ง ${formatBaht(s.shippingRate ?? 0)}/ครั้ง` : "ยังไม่ตั้งค่าส่ง"} · ดูสรุปยอด
+                  </small>
                 </Link>
                 <button type="button" className="mk-iconbtn" aria-label={`เอา ${s.name} ออก`} onClick={() => setRemoving(s)}>
                   <X />
@@ -143,6 +146,7 @@ export default function SuppliersView({ suppliers, tabs }: { suppliers: Supplier
                 className="mk-menurow w-full text-left"
                 onClick={() => add(c)}
               >
+                <CustomerAvatar name={c.name} image={c.image} size={36} />
                 <span className="mk-menurow__t">
                   <b className="truncate">{c.name}</b>
                   <small>{supplierIds.has(c.id) ? "เป็นผู้รับฝากส่งอยู่แล้ว" : c.phone || "แตะเพื่อเพิ่ม"}</small>

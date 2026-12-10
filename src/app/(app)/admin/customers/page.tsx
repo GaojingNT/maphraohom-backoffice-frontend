@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Search, Users } from "lucide-react";
-import { getCustomersPage } from "@/lib/api/customers";
+import { ChevronLeft, ChevronRight, Search, Truck, Users } from "lucide-react";
+import { getCustomersPage, type CustomerListItem } from "@/lib/api/customers";
+import { getSuppliers, type Supplier } from "@/lib/api/stock";
 import { requireAnyPermission } from "@/lib/auth/access";
 import { PERM } from "@/lib/permissions";
 import TopBar, { PageHeading } from "@/components/ui/top-bar";
@@ -18,15 +19,46 @@ function pageHref(q: string, page: number) {
   return query ? `/admin/customers?${query}` : "/admin/customers";
 }
 
+function CustomerRow({ c, supplier }: { c: CustomerListItem | Supplier; supplier: boolean }) {
+  return (
+    <Link href={`/admin/customers/${c.id}`} className="mk-menurow">
+      <CustomerAvatar name={c.name} image={c.image} size={36} />
+      <span className="mk-menurow__t">
+        <b className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{c.name}</span>
+          {supplier && (
+            <span className="mk-badge flex-none">
+              <Truck />
+              ฝากส่ง
+            </span>
+          )}
+        </b>
+        <small className="truncate num">
+          C{c.id}
+          {c.phone ? ` · ${c.phone}` : ""}
+          {c.image ? "" : " · ยังไม่มีรูป"}
+        </small>
+      </span>
+      <ChevronRight className="mk-billrow__chev" />
+    </Link>
+  );
+}
+
 // Admin customer list — search by name or phone, open one to change its
-// profile photo.
+// profile photo. Without a search, ฝากส่ง customers (suppliers) come first
+// in their own zone and the rest are paged below; a search lists every
+// match together, suppliers badged.
 export default async function CustomerListPage(props: PageProps<"/admin/customers">) {
-  await requireAnyPermission(PERM.customerUpdate);
+  const { access } = await requireAnyPermission(PERM.customerUpdate);
   const searchParams = await props.searchParams;
   const q = (first(searchParams.q) ?? "").trim();
   const requested = Number(first(searchParams.page) ?? "1");
   const page = Number.isInteger(requested) && requested > 0 ? requested : 1;
-  const result = await getCustomersPage(q, page);
+  const zoned = !q && access.can(PERM.stockManage);
+  const [result, suppliers] = await Promise.all([
+    getCustomersPage(q, page, { excludeSuppliers: zoned }),
+    zoned && page === 1 ? getSuppliers().catch(() => []) : Promise.resolve([] as Supplier[]),
+  ]);
   const totalPages = Math.max(1, result.totalPages || 1);
 
   return (
@@ -49,6 +81,20 @@ export default async function CustomerListPage(props: PageProps<"/admin/customer
           </button>
         </form>
 
+        {suppliers.length > 0 && (
+          <div>
+            <div className="mk-daygroup">
+              <span>ผู้รับฝากส่ง</span>
+              <span className="num">{suppliers.length} ราย</span>
+            </div>
+            <div className="mk-rows">
+              {suppliers.map((c) => (
+                <CustomerRow key={c.id} c={c} supplier />
+              ))}
+            </div>
+          </div>
+        )}
+
         {result.data.length === 0 ? (
           <div className="mk-card">
             <div className="mk-empty">
@@ -62,23 +108,12 @@ export default async function CustomerListPage(props: PageProps<"/admin/customer
         ) : (
           <>
             <div className="mk-daygroup">
-              <span>{q ? `ผลการค้นหา “${q}”` : "ลูกค้าทั้งหมด"}</span>
+              <span>{q ? `ผลการค้นหา “${q}”` : zoned ? "ลูกค้าทั่วไป" : "ลูกค้าทั้งหมด"}</span>
               <span className="num">{result.totalRows} ราย</span>
             </div>
             <div className="mk-rows">
               {result.data.map((c) => (
-                <Link key={c.id} href={`/admin/customers/${c.id}`} className="mk-menurow">
-                  <CustomerAvatar name={c.name} image={c.image} size={36} />
-                  <span className="mk-menurow__t">
-                    <b className="truncate">{c.name}</b>
-                    <small className="truncate num">
-                      C{c.id}
-                      {c.phone ? ` · ${c.phone}` : ""}
-                      {c.image ? "" : " · ยังไม่มีรูป"}
-                    </small>
-                  </span>
-                  <ChevronRight className="mk-billrow__chev" />
-                </Link>
+                <CustomerRow key={c.id} c={c} supplier={!!c.isSupplier} />
               ))}
             </div>
             {totalPages > 1 && (
