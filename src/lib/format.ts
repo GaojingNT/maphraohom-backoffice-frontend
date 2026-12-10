@@ -20,6 +20,18 @@ export function formatDateShort(iso: string): string {
   });
 }
 
+// A calendar date (YYYY-MM-DD, e.g. a birth date) as "12 มี.ค. 2538".
+export function formatCalendarDate(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return ymd;
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("th-TH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function formatDateFull(iso: string): string {
   const d = new Date(iso);
   return (

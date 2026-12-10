@@ -41,6 +41,9 @@ export interface Profile {
   // Empty for users who can't pick a store (agents) — the backend fills
   // their store in on every bill they issue.
   stores: ProfileStore[];
+  // An agent who must accept the agent agreement (/agreement) before using
+  // the app — the backend refuses every other request (403 AGR-1001).
+  agreementRequired?: boolean;
   // null for a user without a role (older backend: full access).
   role?: ProfileRole | null;
 }
@@ -271,7 +274,11 @@ export interface Agent {
   // The admin who created the agent — their authorised signatory on
   // receipts. null for agents created before this was recorded.
   createdBy: { id: number; name: string } | null;
+  // Agent agreement state (lib/api/agreement.ts).
+  agreementStatus?: AgreementStatus;
 }
+
+export type AgreementStatus = "none" | "signed" | "verified" | "reopened" | "outdated";
 
 // One agent's target for a month, in kilograms (GET /agents/targets).
 export interface AgentTargetRow {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Pencil, Store as StoreIcon } from "lucide-react";
+import { ChevronRight, FileText, Pencil, Store as StoreIcon } from "lucide-react";
 import { getAccess } from "@/lib/auth/access";
 import { PERM } from "@/lib/permissions";
 import { formatNationalId } from "@/lib/national-id";
@@ -99,6 +99,21 @@ export default async function ProfilePage() {
                 ยังไม่ได้เป็นเจ้าของร้านใด
               </p>
             )}
+          </div>
+        )}
+
+        {profile.role?.name === "agent" && (
+          <div className="mk-rows">
+            <Link href="/admin/profile/agreement" className="mk-menurow">
+              <span className="mk-menurow__ic">
+                <FileText />
+              </span>
+              <span className="mk-menurow__t">
+                <b>ข้อตกลงของฉัน</b>
+                <small>ข้อตกลงการทำงานที่ยืนยันไว้ และบัญชีรับเงิน</small>
+              </span>
+              <ChevronRight className="mk-billrow__chev" />
+            </Link>
           </div>
         )}
 
