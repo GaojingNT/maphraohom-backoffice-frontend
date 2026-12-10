@@ -41,6 +41,7 @@ import { useToast } from "@/components/toast-provider";
 import SlipPanel from "@/components/bills/slip-panel";
 import PlatformLogo from "@/components/bills/platform-logo";
 import { ConfirmDelete } from "@/components/ui/overlay";
+import CustomerAvatar from "@/components/customers/customer-avatar";
 import BillApprovalPanel from "@/components/bills/bill-approval-panel";
 import type { Supplier } from "@/lib/api/stock";
 import { APPROVAL_LABEL, approvalOf, type Bill, type BillSlip } from "@/lib/types";
@@ -379,7 +380,12 @@ export default function BillDetailView({
           <div className="num mt-2.5 text-[34px] leading-10 font-bold text-(--type-text)">
             {formatBaht(bill.total)}
           </div>
-          <h2 className="mk-h2 mt-0.5">{bill.customerName}</h2>
+          <div className="mt-1 flex items-center gap-2">
+            {bill.customerImage && (
+              <CustomerAvatar name={bill.customerName} image={bill.customerImage} size={32} />
+            )}
+            <h2 className="mk-h2 min-w-0">{bill.customerName}</h2>
+          </div>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {bill.deletedAt && (
               <span className="mk-badge bg-error-100! text-error!">
