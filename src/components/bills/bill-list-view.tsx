@@ -8,6 +8,7 @@ import {
   ArrowUp,
   CalendarDays,
   Check,
+  CircleAlert,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -208,6 +209,8 @@ export default function BillListView({
   const approvalFilter = initialFilter?.approval ?? null;
   const deletedMode = !!initialFilter?.deleted;
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
+  // "ยังไม่มีสลิป" card (agents) — client-side, like the platform filter.
+  const [noSlipOnly, setNoSlipOnly] = useState(false);
   // Payment bills have no platform — the filter is hidden and ignored there.
   const showPlatformFilter = platforms.length > 0 && typeTab !== "payment";
   const activePlatformFilter: PlatformFilter = showPlatformFilter
@@ -272,7 +275,9 @@ export default function BillListView({
   const activePeriodKey = filterPeriod ?? periodsForMode[0]?.key ?? null;
   const periodActive = filterMode !== "all" && !!activePeriodKey;
 
-  const filtered = useMemo(() => {
+  // Rows after the period + search filters; the agent's summary cards count
+  // these, so a card keeps its number while its own filter is on.
+  const visible = useMemo(() => {
     let rows = base;
     if (filterMode !== "all" && activePeriodKey) {
       rows = rows.filter(
@@ -289,6 +294,15 @@ export default function BillListView({
     }
     return rows;
   }, [base, filterMode, activePeriodKey, search, searchBy]);
+  // Agents get every bill of theirs and filter by status here (the page
+  // skips ?approval= on the fetch for them), so the cards' counts stay real.
+  const clientApproval = view.showTotals === false ? approvalFilter : null;
+  const filtered = useMemo(() => {
+    let rows = visible;
+    if (clientApproval) rows = rows.filter((b) => approvalOf(b) === clientApproval);
+    if (noSlipOnly) rows = rows.filter((b) => !b.hasSlip);
+    return rows;
+  }, [visible, clientApproval, noSlipOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -301,10 +315,9 @@ export default function BillListView({
   const sumTotal = filtered.filter(counts).reduce((a, b) => a + toNumber(b.total), 0);
   const waitingCount = filtered.filter((b) => !counts(b)).length;
   const missingSlipCount = filtered.filter((b) => !b.hasSlip).length;
-  const awaitingCount = filtered.filter((b) => {
-    const s = approvalOf(b);
-    return s === "pending" || s === "returned";
-  }).length;
+  const returnedCount = visible.filter((b) => approvalOf(b) === "returned").length;
+  const pendingCount = visible.filter((b) => approvalOf(b) === "pending").length;
+  const visibleNoSlipCount = visible.filter((b) => !b.hasSlip).length;
 
   // Rows of this page grouped under a header per day (spec §7 #7).
   const groups = useMemo(() => {
@@ -376,6 +389,7 @@ export default function BillListView({
     setFilterPeriod(null);
     setTypeTab(view.showType ? "all" : "receipt");
     setPlatformFilter("all");
+    setNoSlipOnly(false);
     setPage(1);
     if (storeId != null) selectStore(null);
   }
@@ -533,16 +547,59 @@ export default function BillListView({
 
         {/* Summary — always computed from the filtered rows */}
         {view.showTotals === false ? (
-          <div className="mk-kpis" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
-            <div className="mk-kpi">
-              <div className="mk-kpi__l">รออนุมัติ / แก้ไข</div>
-              <div className="mk-kpi__v">{awaitingCount} บิล</div>
+          <>
+            {returnedCount > 0 && approvalFilter !== "returned" && !deletedMode && (
+              <button
+                type="button"
+                className="mk-alert mk-alert--warning mb-2 w-full cursor-pointer border-0 text-left"
+                onClick={() => {
+                  setNoSlipOnly(false);
+                  setUrlParam("approval", "returned");
+                }}
+              >
+                <CircleAlert />
+                <span className="flex-1">
+                  <b>มี {returnedCount} บิลถูกส่งกลับให้แก้ไข</b>
+                  <br />
+                  ดูเหตุผลแล้วแก้ไข บิลจะถูกส่งอนุมัติอีกครั้ง
+                </span>
+                <ChevronRight />
+              </button>
+            )}
+            {/* Tap a card to list just those bills; tap again to clear. */}
+            <div className="mk-kpis" role="group" aria-label="สรุปบิลที่ต้องติดตาม">
+              {(
+                [
+                  ["returned", "ต้องแก้ไข", returnedCount, approvalFilter === "returned"],
+                  ["pending", "รออนุมัติ", pendingCount, approvalFilter === "pending"],
+                  ["noslip", "ยังไม่มีสลิป", visibleNoSlipCount, noSlipOnly],
+                ] as const
+              ).map(([key, label, count, active]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`${label} ${count} บิล`}
+                  className={`mk-kpi cursor-pointer border-0 text-left ${active ? "bg-sand-100" : "bg-transparent"}`}
+                  onClick={() => {
+                    if (key === "noslip") {
+                      resetPage();
+                      setNoSlipOnly((v) => !v);
+                    } else {
+                      setUrlParam("approval", active ? null : key);
+                    }
+                  }}
+                >
+                  <div className="mk-kpi__l">{label}</div>
+                  <div
+                    className={`mk-kpi__v ${key === "returned" && count > 0 ? "text-warning-700" : ""}`}
+                  >
+                    {count} บิล
+                  </div>
+                </button>
+              ))}
             </div>
-            <div className="mk-kpi">
-              <div className="mk-kpi__l">ยังไม่มีสลิป</div>
-              <div className="mk-kpi__v">{missingSlipCount} บิล</div>
-            </div>
-          </div>
+          </>
         ) : typeTab === "all" ? (
           <div className="mk-kpis">
             <div className="mk-kpi">
