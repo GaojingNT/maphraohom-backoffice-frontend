@@ -8,6 +8,11 @@ export interface CustomerListItem {
   image?: string;
   // Also ships goods for us (ฝากส่ง).
   isSupplier?: boolean;
+  // Latest extras from their bills ("" = none): shop name / branch,
+  // backup phone, delivery note (carrier, drop-off point…).
+  shopBranch?: string;
+  phone2?: string;
+  note?: string;
 }
 
 export interface CustomerDetail extends CustomerListItem {
