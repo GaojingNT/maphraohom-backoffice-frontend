@@ -4,6 +4,20 @@ export interface CustomerListItem {
   id: number;
   name: string;
   phone: string;
+  // Profile photo URL ("" = none).
+  image?: string;
+}
+
+export interface CustomerDetail extends CustomerListItem {
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomersPage {
+  data: CustomerListItem[];
+  page: number;
+  totalPages: number;
+  totalRows: number;
 }
 
 export interface CustomerAddressItem {
@@ -38,6 +52,50 @@ export async function searchCustomers(
   }
   const page: CustomersPageResponse = await res.json();
   return page.data;
+}
+
+// Admin customer list: one page, optionally filtered by name or phone.
+export async function getCustomersPage(
+  search: string,
+  page: number,
+): Promise<CustomersPage> {
+  const params = new URLSearchParams({ page: String(page), limit: "20" });
+  if (search) params.set("search", search);
+  const res = await apiFetch(`/customers?${params.toString()}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`GET /customers failed with status ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function getCustomer(id: number): Promise<CustomerDetail> {
+  const res = await apiFetch(`/customers/${id}`, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`GET /customers/${id} failed with status ${res.status}`);
+  }
+  return res.json();
+}
+
+async function throwCustomerApiError(res: Response, fallback: string): Promise<never> {
+  const body: { message?: string } | null = await res.json().catch(() => null);
+  throw new Error(body?.message || fallback);
+}
+
+// Profile photo — admins (customer:update). Saves immediately.
+export async function uploadCustomerImage(id: number, file: File): Promise<string> {
+  const form = new FormData();
+  form.set("image", file);
+  const res = await apiFetch(`/customers/${id}/image`, { method: "PUT", body: form });
+  if (!res.ok) await throwCustomerApiError(res, "อัปโหลดรูปไม่สำเร็จ");
+  const body: { image: string } = await res.json();
+  return body.image;
+}
+
+export async function deleteCustomerImage(id: number): Promise<void> {
+  const res = await apiFetch(`/customers/${id}/image`, { method: "DELETE" });
+  if (!res.ok) await throwCustomerApiError(res, "ลบรูปไม่สำเร็จ");
 }
 
 // Ordered default-first by the backend, so [0] is the address to prefill.

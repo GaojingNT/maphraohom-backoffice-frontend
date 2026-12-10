@@ -23,6 +23,8 @@ export const PERM = {
   targetManage: "target:manage",
   targetViewOwn: "target:view:own",
   storeManage: "store:manage",
+  customerViewAny: "customer:view:any",
+  customerUpdate: "customer:update",
   platformManage: "platform:manage",
   userView: "user:view",
   userCreate: "user:create",

@@ -6,6 +6,7 @@ import {
   ShoppingBag,
   Store as StoreIcon,
   UserRound,
+  UserRoundPen,
   Users,
 } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
@@ -24,6 +25,8 @@ export default async function AdminPage() {
     hasMenu(menuKeys, "settings.products") && access.can(PERM.productManage);
   const showAgents =
     hasMenu(menuKeys, "settings.agents") && access.can(PERM.userView);
+  const showCustomers =
+    hasMenu(menuKeys, "settings.customers") && access.can(PERM.customerUpdate);
   const fullName = [profile.firstName, profile.lastName]
     .filter(Boolean)
     .join(" ");
@@ -59,6 +62,18 @@ export default async function AdminPage() {
             <span className="mk-menurow__t">
               <b>จัดการตัวแทน</b>
               <small>เพิ่มตัวแทน ผูกร้าน ตั้งเป้ารายเดือน</small>
+            </span>
+            <ChevronRight className="mk-billrow__chev" />
+          </Link>
+          )}
+          {showCustomers && (
+          <Link href="/admin/customers" className="mk-menurow">
+            <span className="mk-menurow__ic">
+              <UserRoundPen />
+            </span>
+            <span className="mk-menurow__t">
+              <b>จัดการลูกค้า</b>
+              <small>ค้นหาลูกค้า เปลี่ยนรูปโปรไฟล์</small>
             </span>
             <ChevronRight className="mk-billrow__chev" />
           </Link>

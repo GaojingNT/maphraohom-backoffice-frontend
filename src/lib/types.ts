@@ -173,6 +173,8 @@ export interface Bill {
   storeAddress?: string;
   storePhone?: string;
   customerId?: number;
+  // The linked customer's profile photo URL ("" = none).
+  customerImage?: string;
   // Receipt bills only; null when none (always on payment bills).
   platformTypeId?: number | null;
   platformType?: PlatformType | null;
