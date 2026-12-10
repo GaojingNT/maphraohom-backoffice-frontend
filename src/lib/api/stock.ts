@@ -34,6 +34,10 @@ export interface Supplier {
   id: number;
   name: string;
   phone: string;
+  // Profile photo URL ("" = none).
+  image?: string;
+  // Baht per shipment (bills whose shipping fee isn't 0).
+  shippingRate?: string;
 }
 
 export interface StatementBill {
@@ -43,11 +47,27 @@ export interface StatementBill {
   createdAt: string;
   customerName: string;
   total: string;
+  shippingFee: string;
+}
+
+// Shipments on a statement: bills with a shipping fee other than 0 are
+// charged at the supplier's rate; 0-fee bills are not counted.
+export interface ShippingSummary {
+  rate: string;
+  withFee: number;
+  withoutFee: number;
+  amount: string;
 }
 
 export interface SupplierStatement {
   supplier: Supplier;
+  // "YYYY-MM" when the statement is one whole month, else "".
   period: string;
+  from: string; // YYYY-MM-DD, inclusive
+  to: string;
+  // What a payment bill stores to settle it ("YYYY-MM" or "from..to").
+  settleKey: string;
+  shipping: ShippingSummary;
   items: { productId: number; productName: string; unit: string; quantity: string }[];
   totalKg: string;
   billCount: number;
@@ -112,8 +132,22 @@ export async function setSupplier(customerId: number, isSupplier: boolean): Prom
   if (!res.ok) await throwStockError(res, "บันทึกไม่สำเร็จ");
 }
 
-export async function getSupplierStatement(customerId: number, period: string): Promise<SupplierStatement> {
-  const res = await apiFetch(`/suppliers/${customerId}/statement?period=${encodeURIComponent(period)}`, {
+// Baht per shipment for this supplier (≥ 0; "0" = no shipping charge).
+export async function setSupplierShippingRate(customerId: number, shippingRate: string): Promise<void> {
+  const res = await apiFetch(`/suppliers/${customerId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ shippingRate }),
+  });
+  if (!res.ok) await throwStockError(res, "บันทึกค่าส่งไม่สำเร็จ");
+}
+
+// A month ({ period }) or an inclusive date range ({ from, to }).
+export type StatementRange = { period: string } | { from: string; to: string };
+
+export async function getSupplierStatement(customerId: number, range: StatementRange): Promise<SupplierStatement> {
+  const query = new URLSearchParams(range).toString();
+  const res = await apiFetch(`/suppliers/${customerId}/statement?${query}`, {
     cache: "no-store",
   });
   if (!res.ok) await throwStockError(res, "GET statement failed");

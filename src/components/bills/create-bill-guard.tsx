@@ -7,6 +7,7 @@ import { isValidBillType } from "@/lib/bill-type";
 import type { ProductListItem } from "@/lib/api/products";
 import type { PlatformType, Store } from "@/lib/types";
 import type { StockBalance, Supplier } from "@/lib/api/stock";
+import type { PaymentPrefill } from "@/lib/supplier-payment";
 
 // Guards /create: `type` must be "receipt" or "payment" — never silently
 // default to receipt, since that would issue the wrong kind of document
@@ -23,6 +24,7 @@ export default function CreateBillGuard({
   lockStore = false,
   lockPlatform = false,
   fulfillment,
+  prefill,
 }: {
   initialType: string | undefined;
   stores: Store[];
@@ -31,6 +33,7 @@ export default function CreateBillGuard({
   lockStore?: boolean;
   lockPlatform?: boolean;
   fulfillment?: { suppliers: Supplier[]; stock: StockBalance[] };
+  prefill?: PaymentPrefill;
 }) {
   const router = useRouter();
 
@@ -53,6 +56,7 @@ export default function CreateBillGuard({
       lockStore={lockStore}
       lockPlatform={lockPlatform}
       fulfillment={fulfillment}
+      prefill={initialType === "payment" ? prefill : undefined}
     />
   );
 }

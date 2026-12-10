@@ -349,6 +349,23 @@ select.mk-input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http:/
 .mk-storechips::-webkit-scrollbar { display: none; }
 .mk-storechips .mk-chip--sm[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .mk-sticky { position: sticky; top: 0; z-index: 11; background: var(--bg); padding: 10px 16px; box-shadow: 0 1px 0 var(--line); }
+/* Bill list filters (admin): search + ตัวกรอง button + removable chips of what's applied */
+.mk-filterbar { display: flex; gap: 8px; align-items: center; }
+.mk-filterbar .mk-input-wrap { flex: 1; min-width: 0; }
+.mk-filterbar .mk-input { min-height: 44px; padding-top: 8px; padding-bottom: 8px; padding-left: 40px; border-radius: var(--radius-pill); }
+.mk-filterbar__ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--ink-muted); pointer-events: none; }
+.mk-filterbtn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px 0 14px; border-radius: var(--radius-pill); border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.mk-filterbtn svg { width: 18px; height: 18px; }
+.mk-filterbtn.is-set { background: var(--sand-100); border-color: var(--sand-500); color: var(--sand-700); }
+.mk-filterbtn__n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--sand-700); color: #fff; font-size: 12px; line-height: 20px; text-align: center; font-family: var(--font-num); }
+.mk-filterchips { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; margin-top: 8px; }
+.mk-filterchips::-webkit-scrollbar { display: none; }
+.mk-filterchip { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 6px 0 10px; border-radius: var(--radius-pill); border: 1.5px solid var(--sand-500); background: var(--sand-100); color: var(--sand-700); font-size: 13px; font-weight: 600; cursor: pointer; }
+.mk-filterchip svg { width: 15px; height: 15px; flex: none; }
+.mk-filterclear { flex: none; border: 0; background: transparent; padding: 0 6px; height: 32px; font-size: 13px; font-weight: 600; color: var(--info, #2b6c8f); cursor: pointer; white-space: nowrap; }
+.mk-filtersec { margin-top: 18px; }
+.mk-filtersec > h3 { font-size: 13px; font-weight: 600; color: var(--ink-muted); margin-bottom: 8px; }
+.mk-filtersec .mk-storechips { flex-wrap: wrap; overflow: visible; }
 .mk-lightbox { position: fixed; inset: 0; z-index: 80; background: #000; display: flex; flex-direction: column; animation: mk-fade .18s ease; }
 .mk-lightbox__bar { display: flex; align-items: center; justify-content: space-between; color: #fff; padding: 8px 8px 8px 16px; font-weight: 600; padding-top: max(8px, env(safe-area-inset-top)); }
 .mk-lightbox__bar button { width: 44px; height: 44px; border: 0; background: rgba(255,255,255,.12); color: #fff; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }

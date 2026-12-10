@@ -6,6 +6,8 @@ export interface CustomerListItem {
   phone: string;
   // Profile photo URL ("" = none).
   image?: string;
+  // Also ships goods for us (ฝากส่ง).
+  isSupplier?: boolean;
 }
 
 export interface CustomerDetail extends CustomerListItem {
@@ -54,13 +56,16 @@ export async function searchCustomers(
   return page.data;
 }
 
-// Admin customer list: one page, optionally filtered by name or phone.
+// Admin customer list: one page, optionally filtered by name or phone;
+// excludeSuppliers leaves out ฝากส่ง customers (listed in their own zone).
 export async function getCustomersPage(
   search: string,
   page: number,
+  { excludeSuppliers = false }: { excludeSuppliers?: boolean } = {},
 ): Promise<CustomersPage> {
   const params = new URLSearchParams({ page: String(page), limit: "20" });
   if (search) params.set("search", search);
+  if (excludeSuppliers) params.set("supplier", "exclude");
   const res = await apiFetch(`/customers?${params.toString()}`, {
     cache: "no-store",
   });
