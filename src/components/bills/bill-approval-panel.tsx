@@ -6,7 +6,9 @@ import { Check, CircleAlert, Clock, Undo2, X } from "lucide-react";
 import { decideBill, type BillDecision } from "@/lib/api/bills";
 import type { Supplier } from "@/lib/api/stock";
 import { formatDateFull } from "@/lib/format";
+import { dayFull } from "@/lib/delivery";
 import { useToast } from "@/components/toast-provider";
+import ShipDateField, { stockShipDate, useShipProposals } from "@/components/delivery/ship-date-field";
 import {
   APPROVAL_LABEL,
   approvalOf,
@@ -59,15 +61,17 @@ export default function BillApprovalPanel({
         ? `supplier:${bill.fulfillmentSupplier.id}`
         : "",
   );
+  const [pickedDate, setPickedDate] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<BillDecision | null>(null);
   const [error, setError] = useState("");
 
-  if (status === "approved" && history.length === 0) return null;
-
   const canDecide =
     !!approval && !bill.deletedAt && (status === "pending" || status === "returned");
   const needsChannel = bill.type === "receipt";
+  const proposals = useShipProposals(canDecide && needsChannel);
+
+  if (status === "approved" && history.length === 0) return null;
 
   async function decide(decision: BillDecision) {
     setError("");
@@ -84,7 +88,11 @@ export default function BillApprovalPanel({
       const body =
         decision === "approve"
           ? channel === "stock"
-            ? { fulfillmentType: "stock" as const, note: note.trim() }
+            ? {
+                fulfillmentType: "stock" as const,
+                shipDate: stockShipDate(proposals, pickedDate),
+                note: note.trim(),
+              }
             : channel
               ? {
                   fulfillmentType: "supplier" as const,
@@ -98,7 +106,7 @@ export default function BillApprovalPanel({
       setNote("");
       showToast(
         decision === "approve"
-          ? `อนุมัติแล้ว · เลขที่ ${next.receiptNo}`
+          ? `อนุมัติแล้ว · เลขที่ ${next.receiptNo}${next.shipDate ? ` · ส่ง${dayFull(next.shipDate)}` : ""}`
           : decision === "return"
             ? "ส่งกลับให้ตัวแทนแก้ไขแล้ว"
             : "ไม่อนุมัติบิลนี้แล้ว",
@@ -131,7 +139,7 @@ export default function BillApprovalPanel({
       )}
       {status === "pending" && !approval && (
         <div className="mk-help mt-2">
-          รอผู้ดูแลอนุมัติ — บิลจะได้เลขที่และพิมพ์ได้หลังอนุมัติ
+          รอ admin อนุมัติ — หลังอนุมัติแล้วบิลจะมีเลขที่ พิมพ์ได้ และทราบวันส่ง
         </div>
       )}
       {status === "returned" && !approval && (
@@ -166,6 +174,14 @@ export default function BillApprovalPanel({
                   </button>
                 ))}
               </div>
+              {channel && (
+                <ShipDateField
+                  channel={channel === "stock" ? "stock" : "supplier"}
+                  proposals={proposals}
+                  picked={pickedDate}
+                  onPick={setPickedDate}
+                />
+              )}
             </div>
           )}
           <div className="mk-field">

@@ -1,20 +1,27 @@
 import Link from "next/link";
 
-// The คลัง menu's two tabs: the warehouse and the suppliers (ฝากส่ง).
-export default function StockTabs({ active }: { active: "stock" | "suppliers" }) {
+const TABS = [
+  { key: "delivery", href: "/stock/delivery", label: "รอบส่ง" },
+  { key: "stock", href: "/stock", label: "คลังสินค้า" },
+  { key: "suppliers", href: "/stock/suppliers", label: "ฝากส่ง" },
+] as const;
+
+// The คลัง menu's tabs: the delivery rounds, the warehouse and the suppliers
+// (ฝากส่ง).
+export default function StockTabs({ active }: { active: (typeof TABS)[number]["key"] }) {
   return (
     <div className="px-4 pb-3">
       <nav className="mk-seg" aria-label="คลัง">
-        <Link href="/stock" aria-pressed={active === "stock"} aria-current={active === "stock" ? "page" : undefined}>
-          คลังสินค้า
-        </Link>
-        <Link
-          href="/stock/suppliers"
-          aria-pressed={active === "suppliers"}
-          aria-current={active === "suppliers" ? "page" : undefined}
-        >
-          ฝากส่ง
-        </Link>
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={t.href}
+            aria-pressed={active === t.key}
+            aria-current={active === t.key ? "page" : undefined}
+          >
+            {t.label}
+          </Link>
+        ))}
       </nav>
     </div>
   );

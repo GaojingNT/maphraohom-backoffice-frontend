@@ -43,6 +43,7 @@ import PlatformLogo from "@/components/bills/platform-logo";
 import { ConfirmDelete } from "@/components/ui/overlay";
 import CustomerAvatar from "@/components/customers/customer-avatar";
 import BillApprovalPanel from "@/components/bills/bill-approval-panel";
+import BillDeliveryPanel from "@/components/bills/bill-delivery-panel";
 import type { Supplier } from "@/lib/api/stock";
 import { APPROVAL_LABEL, approvalOf, type Bill, type BillSlip } from "@/lib/types";
 
@@ -72,6 +73,8 @@ export interface BillDetailViewOptions {
   showFulfillment?: boolean;
   // Admins who may approve: the suppliers for the approve channel picker.
   approval?: { suppliers: Supplier[] };
+  // Admins who run the delivery rounds.
+  canManageDelivery?: boolean;
 }
 
 const FULL_VIEW: BillDetailViewOptions = {
@@ -450,6 +453,7 @@ export default function BillDetailView({
           approval={view.approval}
           onDecided={(next) => setBill(next)}
         />
+        <BillDeliveryPanel bill={bill} canManage={!!view.canManageDelivery && !bill.deletedAt} />
 
         {/* ② Slip right under the hero — the thing owners come here for */}
         <SlipPanel

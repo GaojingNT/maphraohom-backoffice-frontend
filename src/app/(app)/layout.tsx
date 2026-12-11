@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import BottomNav from "@/components/bottom-nav";
 import { getAccess } from "@/lib/auth/access";
 import { getPendingCount } from "@/lib/api/bills";
+import { getDeliveryCount } from "@/lib/api/deliveries";
 import { hasMenu, PERM, reportMenuOf } from "@/lib/permissions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -10,7 +11,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { profile, access, menuKeys } = await getAccess();
   // Agents accept the agent agreement before anything else.
   if (profile.agreementRequired) redirect("/agreement");
-  const pendingCount = access.can(PERM.billApprove) ? await getPendingCount() : 0;
+  const [pendingCount, deliveryCount] = await Promise.all([
+    access.can(PERM.billApprove) ? getPendingCount() : 0,
+    access.can(PERM.deliveryManage) ? getDeliveryCount() : 0,
+  ]);
   return (
     <>
       <div className="flex min-h-dvh justify-center bg-frame">
@@ -24,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         showStock={hasMenu(menuKeys, "stock") && access.can(PERM.stockManage)}
         canPickType={access.showType}
         pendingCount={pendingCount}
+        deliveryCount={deliveryCount}
       />
     </>
   );
