@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import { Archivo, Noto_Sans_Thai } from "next/font/google";
+import localFont from "next/font/local";
 import ToastProvider from "@/components/toast-provider";
 import "./globals.css";
 
-const notoSansThai = Noto_Sans_Thai({
+// Committed font files, so the build never downloads from Google Fonts.
+// Sources, subsets and licences: ./fonts/README.md
+const notoSansThai = localFont({
+  src: "./fonts/NotoSansThai.woff2",
   variable: "--font-noto-sans-thai",
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: "400 800",
+  display: "swap",
 });
 
-const archivo = Archivo({
+const archivo = localFont({
+  src: "./fonts/Archivo.woff2",
   variable: "--font-archivo",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: "400 800",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
