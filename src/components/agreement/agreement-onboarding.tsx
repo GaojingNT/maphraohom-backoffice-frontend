@@ -14,6 +14,7 @@ import { agreementText, THAI_BANKS } from "@/lib/agreement-text";
 import { formatDateFull } from "@/lib/format";
 import { isValidNationalId, normalizeNationalId } from "@/lib/national-id";
 import AgreementTextBody from "@/components/agreement/agreement-text-body";
+import EmailNotificationGuide from "@/components/agreement/email-notification-guide";
 
 type Errors = Partial<Record<string, string>>;
 type Step = 0 | 1 | 2 | 3 | 4;
@@ -90,9 +91,11 @@ function FieldError({ message }: { message?: string }) {
   );
 }
 
-export default function AgreementOnboarding({ initial }: { initial: MyAgreement }) {
+export default function AgreementOnboarding({ initial, email }: { initial: MyAgreement; email: string }) {
   const text = agreementText(initial.version);
   const reopened = initial.latest?.status === "reopened" ? initial.latest : null;
+  // Signed before, but under an older text (ข้อ 6).
+  const outdated = !reopened && !!initial.latest && initial.latest.version !== initial.version;
 
   const [step, setStep] = useState<Step>(0);
   const [data, setData] = useState<AgreementData>(() => {
@@ -271,6 +274,11 @@ export default function AgreementOnboarding({ initial }: { initial: MyAgreement 
               {reopened && (
                 <div className="mk-alert mk-alert--warning">
                   admin ขอให้กรอกข้อมูลใหม่{reopened.reopenNote ? `: ${reopened.reopenNote}` : ""}
+                </div>
+              )}
+              {outdated && (
+                <div className="mk-alert mk-alert--warning">
+                  ข้อตกลงมีการปรับปรุงเป็นฉบับ {initial.version} กรุณาตรวจข้อมูลเดิม อ่านข้อตกลงฉบับใหม่ และลงนามอีกครั้ง
                 </div>
               )}
               <p className="text-ink-muted">
@@ -458,6 +466,7 @@ export default function AgreementOnboarding({ initial }: { initial: MyAgreement 
                 <div className="flex justify-between gap-3"><span className="text-ink-muted">บัญชีรับเงิน</span><span className="num">{result.data.bankName} · {formatAccountNo(result.data.bankAccountNo)}</span></div>
                 <div className="flex items-center justify-between gap-3"><span className="text-ink-muted">เอกสาร</span><span className="mk-badge mk-badge--default">รอ admin ตรวจ</span></div>
               </div>
+              <EmailNotificationGuide email={email} />
               <p className="mk-caption text-center">ดูข้อตกลงย้อนหลังได้ที่ ตั้งค่า › โปรไฟล์ › ข้อตกลงของฉัน</p>
             </div>
           )}

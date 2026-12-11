@@ -105,11 +105,27 @@ const V1: AgreementText = {
     "ข้าพเจ้ายินยอมให้ผู้ว่าจ้างเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคลตามวัตถุประสงค์และระยะเวลาที่ระบุไว้ในข้อ 5",
 };
 
-const TEXTS: Record<string, AgreementText> = { v1: V1 };
+// v2 (Dec 2026): ข้อ 1.1 salary range 10,000 – 30,000; the rest is v1.
+const V2: AgreementText = {
+  ...V1,
+  sections: V1.sections.map((section, i) =>
+    i !== 0
+      ? section
+      : {
+          ...section,
+          clauses: section.clauses.map((clause) => ({
+            ...clause,
+            text: clause.text.replace("20,000 – 30,000", "10,000 – 30,000"),
+          })),
+        },
+  ),
+};
+
+const TEXTS: Record<string, AgreementText> = { v1: V1, v2: V2 };
 
 // The text of `version`, falling back to the latest one we have.
 export function agreementText(version: string): AgreementText {
-  return TEXTS[version] ?? V1;
+  return TEXTS[version] ?? V2;
 }
 
 // Thai banks for the bank picker (the field still accepts any name).
