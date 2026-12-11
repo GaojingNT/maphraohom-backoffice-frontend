@@ -119,6 +119,26 @@ export interface BillListItem {
   // read it through approvalOf().
   approvalStatus?: ApprovalStatus;
   approvalNote?: string;
+  // Delivery — null for a bill that isn't in a delivery round (payment
+  // bills, not approved yet, or approved before rounds existed).
+  deliveryStatus?: DeliveryStatus | null;
+  // YYYY-MM-DD.
+  shipDate?: string | null;
+  // The latest postponement/failure reason ("" = none).
+  deliveryNote?: string;
+}
+
+// waiting: to ship on shipDate; failed: needs a new ship date.
+export type DeliveryStatus = "waiting" | "shipped" | "failed";
+
+// One step of a bill's delivery history. fromDate is set on "rescheduled".
+export interface DeliveryEvent {
+  action: "scheduled" | "shipped" | "reopened" | "rescheduled" | "failed";
+  fromDate: string | null;
+  toDate: string | null;
+  note: string;
+  actor: BillCreator | null;
+  createdAt: string;
 }
 
 // pending: waiting for an admin; returned: sent back to the agent to fix;
@@ -234,6 +254,12 @@ export interface Bill {
   approvedAt?: string | null;
   approvedBy?: BillCreator | null;
   approvalHistory?: ApprovalEvent[];
+  // Delivery — see BillListItem. deliveryHistory is oldest first.
+  deliveryStatus?: DeliveryStatus | null;
+  shipDate?: string | null;
+  deliveryNote?: string;
+  shippedAt?: string | null;
+  deliveryHistory?: DeliveryEvent[];
 }
 
 // One slip image attached to a bill.

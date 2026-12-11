@@ -55,6 +55,7 @@ import { currentPeriod, settleKeyLabel, shiftPeriod } from "@/lib/period";
 import type { PaymentPrefill } from "@/lib/supplier-payment";
 import CustomerAvatar from "@/components/customers/customer-avatar";
 import { ConfirmLeave } from "@/components/ui/overlay";
+import ShipDateField, { stockShipDate, useShipProposals } from "@/components/delivery/ship-date-field";
 
 const BOTTLE_UNIT = "ขวด";
 
@@ -171,6 +172,8 @@ function applyServerFieldErrors(
       next.platformTypeId = "ช่องทางนี้ใช้ไม่ได้ เลือกใหม่อีกครั้ง";
     } else if (err.field === "fulfillmentType" || err.field === "fulfillmentSupplierId") {
       next.fulfillment = "เลือกช่องทางส่งให้ถูกต้อง";
+    } else if (err.field === "shipDate") {
+      next.fulfillment = "วันส่งต้องเป็นวันนี้หรือหลังจากนี้";
     } else if (err.field === "settlesSupplierPeriod") {
       next.settlesPeriod = "ผูกเดือนได้เฉพาะบิลจ่ายเงินให้ผู้รับฝากส่ง";
     } else if (err.field === "note") {
@@ -260,6 +263,10 @@ export default function BillFormView({
   );
   // Fulfillment channel of a receipt bill: "stock", "supplier:<id>" or ""
   // (not chosen yet — required before saving).
+  // New receipt bills by an admin (approved right away) also get their ship
+  // date here; an existing bill's date is changed from its detail page.
+  const [pickedDate, setPickedDate] = useState("");
+  const proposals = useShipProposals(!!fulfillment && !editingBill && type === "receipt");
   const [channel, setChannel] = useState<string>(() => {
     if (editingBill?.fulfillmentType === "stock") return "stock";
     if (editingBill?.fulfillmentType === "supplier" && editingBill.fulfillmentSupplier)
@@ -735,7 +742,10 @@ export default function BillFormView({
       // supplier, which the field below only offers for).
       ...(fulfillment && !isPayment
         ? channel === "stock"
-          ? { fulfillmentType: "stock" }
+          ? {
+              fulfillmentType: "stock",
+              ...(editingBill ? {} : { shipDate: stockShipDate(proposals, pickedDate) }),
+            }
           : { fulfillmentType: "supplier", fulfillmentSupplierId: Number(channel.split(":")[1]) }
         : {}),
       ...(fulfillment && isPayment
@@ -988,6 +998,18 @@ export default function BillFormView({
                   ))}
                 </div>
               </div>
+            )}
+            {channel && !editingBill && (
+              <ShipDateField
+                channel={channel === "stock" ? "stock" : "supplier"}
+                proposals={proposals}
+                picked={pickedDate}
+                onPick={(day) => {
+                  setDirty(true);
+                  setPickedDate(day);
+                  clearError("fulfillment");
+                }}
+              />
             )}
             <FieldError message={errors.fulfillment} />
           </div>

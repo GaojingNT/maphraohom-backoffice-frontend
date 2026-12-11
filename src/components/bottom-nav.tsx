@@ -22,6 +22,7 @@ export default function BottomNav({
   showStock = false,
   canPickType,
   pendingCount = 0,
+  deliveryCount = 0,
 }: {
   showCreate: boolean;
   // The รายงาน menu (shop overview + agent performance tabs); null hides it.
@@ -32,6 +33,9 @@ export default function BottomNav({
   canPickType: boolean;
   // Admins: bills waiting for approval — a badge on บิล that opens them.
   pendingCount?: number;
+  // Admins: bills to ship now (today's + overdue) — a badge on คลัง that
+  // opens the delivery round.
+  deliveryCount?: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -96,9 +100,18 @@ export default function BottomNav({
             </Link>
           ))}
         {showStock && (
-          <Link href="/stock" aria-current={stockActive ? "page" : undefined}>
-            <span className="mk-nav__pill">
+          <Link
+            href={deliveryCount > 0 ? "/stock/delivery" : "/stock"}
+            aria-current={stockActive ? "page" : undefined}
+            aria-label={deliveryCount > 0 ? `คลัง · ต้องส่ง ${deliveryCount}` : undefined}
+          >
+            <span className="mk-nav__pill relative">
               <Warehouse />
+              {deliveryCount > 0 && (
+                <span className="num absolute -top-1 right-2 min-w-[18px] rounded-full bg-error px-1 text-center text-[11px] leading-[18px] font-bold text-white">
+                  {deliveryCount > 99 ? "99+" : deliveryCount}
+                </span>
+              )}
             </span>
             คลัง
           </Link>

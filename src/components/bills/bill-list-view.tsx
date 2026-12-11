@@ -26,6 +26,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { dayShort, DELIVERY_LABEL, DELIVERY_STYLE } from "@/lib/delivery";
 import { formatBaht } from "@/lib/format";
 import { toNumber } from "@/lib/money";
 import { BILL_TYPE_CONFIG, type BillType } from "@/lib/bill-type";
@@ -1515,6 +1516,13 @@ function BillRow({
                 : bill.fulfillmentType === "supplier"
                   ? `ฝากส่ง${bill.fulfillmentSupplier ? ` · ${bill.fulfillmentSupplier.name}` : ""}`
                   : "ยังไม่ระบุช่องทาง"}
+            </span>
+          )}
+          {bill.deliveryStatus && bill.shipDate && !bill.deletedAt && (
+            <span className={`mk-badge ${DELIVERY_STYLE[bill.deliveryStatus]}`}>
+              {bill.deliveryStatus === "waiting"
+                ? `${bill.deliveryNote ? "เลื่อนส่ง" : "ส่ง"} ${dayShort(bill.shipDate)}`
+                : DELIVERY_LABEL[bill.deliveryStatus]}
             </span>
           )}
           {bill.deletedAt && (

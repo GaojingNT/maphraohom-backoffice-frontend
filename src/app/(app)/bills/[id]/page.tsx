@@ -34,13 +34,14 @@ export default async function BillDetailPage(props: PageProps<"/bills/[id]">) {
       // The view keeps the bill in state (slips change it in place), so a
       // newer copy from the server — after an edit or a decision —
       // remounts it instead of being ignored.
-      key={`${bill.updatedAt}|${bill.approvalStatus ?? ""}`}
+      key={`${bill.updatedAt}|${bill.approvalStatus ?? ""}|${bill.deliveryStatus ?? ""}|${bill.shipDate ?? ""}`}
       bill={bill}
       view={{
         showStore: access.showStore,
         showPlatform: access.showPlatform,
         showFulfillment: access.can(PERM.billFulfillment),
         approval,
+        canManageDelivery: access.can(PERM.deliveryManage),
         canEdit:
           !bill.deletedAt &&
           ownerMayChange &&
