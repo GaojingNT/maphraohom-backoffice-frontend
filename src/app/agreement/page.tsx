@@ -16,5 +16,5 @@ export default async function AgreementPage() {
   if (!profile.agreementRequired) redirect("/");
   const agreement = await getMyAgreement();
   if (!agreement.required) redirect("/");
-  return <AgreementOnboarding initial={agreement} />;
+  return <AgreementOnboarding initial={agreement} email={profile.email} />;
 }
