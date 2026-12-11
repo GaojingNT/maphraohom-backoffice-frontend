@@ -1,5 +1,6 @@
 "use client";
 
+import { supplierName } from "@/lib/api/stock";
 import { startTransition, useMemo, useOptimistic, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -1514,7 +1515,7 @@ function BillRow({
               {bill.fulfillmentType === "stock"
                 ? "คลัง"
                 : bill.fulfillmentType === "supplier"
-                  ? `ฝากส่ง${bill.fulfillmentSupplier ? ` · ${bill.fulfillmentSupplier.name}` : ""}`
+                  ? `ฝากส่ง${bill.fulfillmentSupplier ? ` · ${supplierName(bill.fulfillmentSupplier)}` : ""}`
                   : "ยังไม่ระบุช่องทาง"}
             </span>
           )}

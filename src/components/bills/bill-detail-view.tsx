@@ -44,7 +44,7 @@ import { ConfirmDelete } from "@/components/ui/overlay";
 import CustomerAvatar from "@/components/customers/customer-avatar";
 import BillApprovalPanel from "@/components/bills/bill-approval-panel";
 import BillDeliveryPanel from "@/components/bills/bill-delivery-panel";
-import type { Supplier } from "@/lib/api/stock";
+import { supplierName, type Supplier } from "@/lib/api/stock";
 import { APPROVAL_LABEL, approvalOf, type Bill, type BillSlip } from "@/lib/types";
 
 // The user agent never changes, so there's nothing to subscribe to.
@@ -257,7 +257,7 @@ export default function BillDetailView({
               bill.fulfillmentType === "stock"
                 ? "คลัง"
                 : bill.fulfillmentType === "supplier"
-                  ? `ฝากส่ง · ${bill.fulfillmentSupplier?.name ?? "—"}`
+                  ? `ฝากส่ง · ${bill.fulfillmentSupplier ? supplierName(bill.fulfillmentSupplier) : "—"}`
                   : "ยังไม่ระบุ",
           },
         ]
@@ -428,7 +428,7 @@ export default function BillDetailView({
                 {bill.fulfillmentType === "stock"
                   ? "คลัง"
                   : bill.fulfillmentType === "supplier"
-                    ? `ฝากส่ง · ${bill.fulfillmentSupplier?.name ?? ""}`
+                    ? `ฝากส่ง${bill.fulfillmentSupplier ? ` · ${supplierName(bill.fulfillmentSupplier)}` : ""}`
                     : "ยังไม่ระบุช่องทางส่ง"}
               </span>
             )}

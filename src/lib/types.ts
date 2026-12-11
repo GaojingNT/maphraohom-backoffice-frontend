@@ -113,7 +113,7 @@ export interface BillListItem {
   deletedBy?: BillCreator | null;
   // Admins only (absent/null for agents): how the goods go out.
   fulfillmentType?: FulfillmentType | null;
-  fulfillmentSupplier?: { id: number; name: string } | null;
+  fulfillmentSupplier?: { id: number; name: string; shopBranch?: string } | null;
   // Approval (agents' bills wait for an admin). bookNo/receiptNo are 0
   // until approved. Optional so an older backend still type-checks —
   // read it through approvalOf().
@@ -232,7 +232,7 @@ export interface Bill {
   // Admins only (null for agents). Receipt: channel (+ supplier); payment:
   // the supplier month it pays ("YYYY-MM").
   fulfillmentType?: FulfillmentType | null;
-  fulfillmentSupplier?: { id: number; name: string } | null;
+  fulfillmentSupplier?: { id: number; name: string; shopBranch?: string } | null;
   settlesSupplierPeriod?: string | null;
   // Free text printed on the bill ("" = none).
   note?: string;

@@ -70,7 +70,7 @@ export default function DeliverySettingsView({ settings }: { settings: DeliveryS
             onChange={(e) => set({ supplierCutoff: e.target.value })}
             className="mk-input"
           />
-          <div className="mk-help">ระบบกำหนดวันส่งให้ตามเวลานี้ อนุมัติหลังเวลานี้จะส่งวันส่งถัดไป</div>
+          <div className="mk-help">ใช้เสนอวันส่ง อนุมัติหลังเวลานี้จะเสนอวันส่งถัดไป admin เลือกวันเองได้</div>
         </div>
         <div>
           <label htmlFor="stock-cutoff" className="mk-label">
@@ -83,7 +83,7 @@ export default function DeliverySettingsView({ settings }: { settings: DeliveryS
             onChange={(e) => set({ stockCutoff: e.target.value })}
             className="mk-input"
           />
-          <div className="mk-help">ใช้เสนอวันส่งเท่านั้น admin เลือกวันเองได้</div>
+          <div className="mk-help">ใช้เสนอวันส่งแบบเดียวกัน</div>
         </div>
       </div>
 

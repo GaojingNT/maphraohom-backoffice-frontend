@@ -5,7 +5,7 @@ import { getPlatformTypes } from "@/lib/api/platform-types";
 import { requireAnyPermission } from "@/lib/auth/access";
 import { PERM } from "@/lib/permissions";
 import { getSupplierStatement, loadFulfillmentOptions, type StatementRange } from "@/lib/api/stock";
-import { getCustomerAddresses } from "@/lib/api/customers";
+import { getCustomer, getCustomerAddresses } from "@/lib/api/customers";
 import { isValidDay, isValidPeriod } from "@/lib/period";
 import { paymentPrefill, type PaymentPrefill } from "@/lib/supplier-payment";
 
@@ -25,11 +25,12 @@ async function loadPrefill(sp: Record<string, string | string[] | undefined>): P
     isValidDay(from) && isValidDay(to) && from <= to ? { from, to } : isValidPeriod(period) ? { period } : null;
   if (!range) return undefined;
   try {
-    const [statement, addresses] = await Promise.all([
+    const [statement, customer, addresses] = await Promise.all([
       getSupplierStatement(supplierId, range),
+      getCustomer(supplierId),
       getCustomerAddresses(supplierId).catch(() => []),
     ]);
-    return paymentPrefill(statement, addresses[0]?.address ?? "");
+    return paymentPrefill(statement, customer, addresses[0]?.address ?? "");
   } catch {
     return undefined;
   }
