@@ -31,15 +31,19 @@ export function useShipProposals(enabled: boolean): ShipProposals | null {
   return proposals;
 }
 
-// The day a stock bill ships: what the admin picked (unless that day has
-// passed), else the proposed one.
-export function stockShipDate(proposals: ShipProposals | null, picked: string): string | undefined {
+// The day the bill ships: what the admin picked (unless that day has
+// passed), else the one proposed for the channel.
+export function chosenShipDate(
+  proposals: ShipProposals | null,
+  channel: "stock" | "supplier",
+  picked: string,
+): string | undefined {
   if (picked && (!proposals || picked >= proposals.today)) return picked;
-  return proposals?.stock.shipDate;
+  return proposals?.[channel].shipDate;
 }
 
-// Under the channel picker: the date the system sets for a supplier, or the
-// date picker for the warehouse.
+// Under the channel picker: the ship date, proposed from the channel's
+// cutoff and free to change.
 export default function ShipDateField({
   channel,
   proposals,
@@ -52,37 +56,35 @@ export default function ShipDateField({
   onPick: (day: string) => void;
 }) {
   if (!proposals) return null;
-  const isStock = channel === "stock";
   const p = proposals[channel];
-  const day = isStock ? (stockShipDate(proposals, picked) ?? p.shipDate) : p.shipDate;
-  const why = isStock
-    ? "ระบบเสนอวันให้ก่อน แล้วแก้ได้"
-    : p.reason === "closed_day"
-      ? "อนุมัติในวันหยุดส่ง จึงเลื่อนไปวันส่งถัดไป"
-      : p.reason === "after_cutoff"
-        ? `อนุมัติหลัง ${p.cutoff} น. จึงเลื่อนไปวันส่งถัดไป`
-        : `อนุมัติทันรอบ ${p.cutoff} น.`;
+  const day = chosenShipDate(proposals, channel, picked) ?? p.shipDate;
+  const why =
+    day !== p.shipDate
+      ? `เลือกวันเอง (ระบบเสนอ${dayFull(p.shipDate)})`
+      : p.reason === "closed_day"
+        ? "วันนี้หยุดส่ง ระบบจึงเสนอวันส่งถัดไป แก้ได้"
+        : p.reason === "after_cutoff"
+          ? `เลยเวลาตัดรอบ ${p.cutoff} น. ระบบจึงเสนอวันส่งถัดไป แก้ได้`
+          : `ทันรอบ ${p.cutoff} น. แก้ได้`;
 
   return (
     <div className="mt-3 flex flex-col gap-2">
-      {isStock && (
-        <div>
-          <label htmlFor="ship-date" className="mk-label">
-            วันส่ง <span className="mk-caption">(เลือกเองได้)</span>
-          </label>
-          <input
-            id="ship-date"
-            type="date"
-            min={proposals.today}
-            value={day}
-            onChange={(e) => onPick(e.target.value)}
-            className="mk-input"
-          />
-        </div>
-      )}
-      {isStock && isClosedDay(day, proposals) && <ClosedDayWarning />}
+      <div>
+        <label htmlFor="ship-date" className="mk-label">
+          วันส่ง <span className="mk-caption">(เลือกเองได้)</span>
+        </label>
+        <input
+          id="ship-date"
+          type="date"
+          min={proposals.today}
+          value={day}
+          onChange={(e) => onPick(e.target.value)}
+          className="mk-input"
+        />
+      </div>
+      {isClosedDay(day, proposals) && <ClosedDayWarning />}
       <div className="rounded-[12px] bg-receipt-100 px-3.5 py-2.5 text-[13px] leading-5 text-receipt-600" aria-live="polite">
-        {isStock ? "วันส่งที่เลือก" : "ระบบกำหนดวันส่ง"}
+        วันส่ง
         <b className="block text-[17px] leading-6">{dayFull(day)}</b>
         {why}
       </div>

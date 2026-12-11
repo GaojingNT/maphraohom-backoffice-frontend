@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Plus, Truck, X } from "lucide-react";
 import { searchCustomers, type CustomerListItem } from "@/lib/api/customers";
-import { setSupplier, type Supplier } from "@/lib/api/stock";
+import { setSupplier, supplierName, type Supplier } from "@/lib/api/stock";
 import { useToast } from "@/components/toast-provider";
 import { ConfirmDelete, Sheet } from "@/components/ui/overlay";
 import CustomerAvatar from "@/components/customers/customer-avatar";
@@ -99,17 +99,17 @@ export default function SuppliersView({ suppliers, tabs }: { suppliers: Supplier
           <div className="mk-rows">
             {suppliers.map((s) => (
               <div key={s.id} className="mk-menurow">
-                <CustomerAvatar name={s.name} image={s.image} size={40} />
+                <CustomerAvatar name={supplierName(s)} image={s.image} size={40} />
                 <Link href={`/stock/suppliers/${s.id}`} className="mk-menurow__t">
-                  <b className="truncate">{s.name}</b>
+                  <b className="truncate">{supplierName(s)}</b>
                   <small className="num">
-                    C{s.id} · {toNumber(s.shippingRate) ? `ค่าส่ง ${formatBaht(s.shippingRate ?? 0)}/ครั้ง` : "ยังไม่ตั้งค่าส่ง"} · ดูสรุปยอด
+                    C{s.id}{supplierName(s) === s.name ? "" : ` ${s.name}`} · {toNumber(s.shippingRate) ? `ค่าส่ง ${formatBaht(s.shippingRate ?? 0)}/ครั้ง` : "ยังไม่ตั้งค่าส่ง"} · ดูสรุปยอด
                   </small>
                 </Link>
-                <button type="button" className="mk-iconbtn" aria-label={`เอา ${s.name} ออก`} onClick={() => setRemoving(s)}>
+                <button type="button" className="mk-iconbtn" aria-label={`เอา ${supplierName(s)} ออก`} onClick={() => setRemoving(s)}>
                   <X />
                 </button>
-                <Link href={`/stock/suppliers/${s.id}`} aria-label={`สรุปยอด ${s.name}`}>
+                <Link href={`/stock/suppliers/${s.id}`} aria-label={`สรุปยอด ${supplierName(s)}`}>
                   <ChevronRight className="mk-billrow__chev" />
                 </Link>
               </div>
@@ -158,7 +158,7 @@ export default function SuppliersView({ suppliers, tabs }: { suppliers: Supplier
 
       <ConfirmDelete
         open={removing != null}
-        title={`เอา ${removing?.name ?? ""} ออกจากผู้รับฝากส่ง?`}
+        title={`เอา ${removing ? supplierName(removing) : ""} ออกจากผู้รับฝากส่ง?`}
         body="บิลที่เคยฝากส่งไว้ยังอยู่ และยังดูสรุปย้อนหลังได้ แต่จะเลือกเป็นช่องทางส่งในบิลใหม่ไม่ได้"
         confirmLabel="เอาออก"
         busy={busy}

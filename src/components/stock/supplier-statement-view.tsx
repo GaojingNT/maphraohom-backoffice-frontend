@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarRange, Check, ChevronLeft, ChevronRight, CircleAlert, FileText, Pencil, Truck } from "lucide-react";
-import { formatKg, setSupplierShippingRate, type SupplierStatement } from "@/lib/api/stock";
+import { formatKg, setSupplierShippingRate, supplierName, type SupplierStatement } from "@/lib/api/stock";
 import { formatBaht, formatDateShort } from "@/lib/format";
 import { toNumber } from "@/lib/money";
 import { currentPeriod, periodDays, periodLabel, settleKeyLabel, shiftPeriod } from "@/lib/period";
@@ -62,9 +62,9 @@ export default function SupplierStatementView({ statement }: { statement: Suppli
       <TopBar backHref="/stock/suppliers" />
       <div className="flex flex-col gap-3 px-4">
         <div className="flex items-center gap-3">
-          <CustomerAvatar name={supplier.name} image={supplier.image} size={48} />
+          <CustomerAvatar name={supplierName(supplier)} image={supplier.image} size={48} />
           <div className="min-w-0">
-            <PageHeading eyebrow="สรุปยอดฝากส่ง" title={supplier.name} />
+            <PageHeading eyebrow="สรุปยอดฝากส่ง" title={supplierName(supplier)} />
           </div>
         </div>
 

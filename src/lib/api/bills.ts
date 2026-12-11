@@ -162,7 +162,7 @@ export async function decideBill(
     note?: string;
     fulfillmentType?: FulfillmentType;
     fulfillmentSupplierId?: number;
-    // Stock bills: the day to ship, YYYY-MM-DD (omitted = proposed day).
+    // Receipt bills: the day to ship, YYYY-MM-DD (omitted = proposed day).
     shipDate?: string;
   },
 ): Promise<Bill> {

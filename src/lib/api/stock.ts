@@ -33,11 +33,19 @@ export interface StockMovement {
 export interface Supplier {
   id: number;
   name: string;
+  // ชื่อร้าน-สาขา ("" = none). Show suppliers through supplierName().
+  shopBranch?: string;
   phone: string;
   // Profile photo URL ("" = none).
   image?: string;
   // Baht per shipment (bills whose shipping fee isn't 0).
   shippingRate?: string;
+}
+
+// What a supplier is called on screen: their shop name, else their own
+// name. A payment bill to them still carries the person's name.
+export function supplierName(s: { name: string; shopBranch?: string }): string {
+  return s.shopBranch?.trim() || s.name;
 }
 
 export interface StatementBill {

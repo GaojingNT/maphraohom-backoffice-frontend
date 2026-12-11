@@ -1,3 +1,4 @@
+import type { CustomerDetail } from "@/lib/api/customers";
 import type { SupplierStatement } from "@/lib/api/stock";
 import { formatBaht } from "@/lib/format";
 import { toNumber } from "@/lib/money";
@@ -11,6 +12,11 @@ export interface PaymentPrefill {
   customerName: string;
   customerPhone: string;
   customerAddress: string;
+  // Saving a bill copies these to the customer, so they must start from the
+  // customer's own values — empty would erase the supplier's shop name.
+  shopBranch: string;
+  phone2: string;
+  customerNote: string;
   items: { productId: number; productName: string; unit: string; quantity: string }[];
   shippingFee: string;
   settlesPeriod: string;
@@ -33,12 +39,15 @@ export function statementNote(s: SupplierStatement): string {
   return `ฝากส่ง ${settleKeyLabel(s.settleKey)}: ${parts.join(" · ")}`;
 }
 
-export function paymentPrefill(s: SupplierStatement, address: string): PaymentPrefill {
+export function paymentPrefill(s: SupplierStatement, customer: CustomerDetail, address: string): PaymentPrefill {
   return {
     customerId: s.supplier.id,
     customerName: s.supplier.name,
     customerPhone: s.supplier.phone ?? "",
     customerAddress: address,
+    shopBranch: customer.shopBranch ?? "",
+    phone2: customer.phone2 ?? "",
+    customerNote: customer.note ?? "",
     items: s.items
       .filter((it) => toNumber(it.quantity) > 0)
       .map((it) => ({ productId: it.productId, productName: it.productName, unit: it.unit, quantity: qty(it.quantity).replace(/,/g, "") })),

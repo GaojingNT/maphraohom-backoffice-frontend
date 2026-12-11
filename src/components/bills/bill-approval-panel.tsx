@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CircleAlert, Clock, Undo2, X } from "lucide-react";
 import { decideBill, type BillDecision } from "@/lib/api/bills";
-import type { Supplier } from "@/lib/api/stock";
+import { supplierName, type Supplier } from "@/lib/api/stock";
 import { formatDateFull } from "@/lib/format";
 import { dayFull } from "@/lib/delivery";
 import { useToast } from "@/components/toast-provider";
-import ShipDateField, { stockShipDate, useShipProposals } from "@/components/delivery/ship-date-field";
+import ShipDateField, { chosenShipDate, useShipProposals } from "@/components/delivery/ship-date-field";
 import {
   APPROVAL_LABEL,
   approvalOf,
@@ -90,13 +90,14 @@ export default function BillApprovalPanel({
           ? channel === "stock"
             ? {
                 fulfillmentType: "stock" as const,
-                shipDate: stockShipDate(proposals, pickedDate),
+                shipDate: chosenShipDate(proposals, "stock", pickedDate),
                 note: note.trim(),
               }
             : channel
               ? {
                   fulfillmentType: "supplier" as const,
                   fulfillmentSupplierId: Number(channel.split(":")[1]),
+                  shipDate: chosenShipDate(proposals, "supplier", pickedDate),
                   note: note.trim(),
                 }
               : { note: note.trim() }
@@ -170,7 +171,7 @@ export default function BillApprovalPanel({
                     className="mk-chip"
                     onClick={() => setChannel(`supplier:${s.id}`)}
                   >
-                    ฝากส่ง · {s.name}
+                    ฝากส่ง · {supplierName(s)}
                   </button>
                 ))}
               </div>

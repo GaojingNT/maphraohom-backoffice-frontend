@@ -50,12 +50,12 @@ import { subtotalBaht, toNumber, totalBaht } from "@/lib/money";
 import { useToast } from "@/components/toast-provider";
 import { BILL_TYPE_CONFIG, type BillType } from "@/lib/bill-type";
 import type { Bill, PlatformType, Store } from "@/lib/types";
-import type { StockBalance, Supplier } from "@/lib/api/stock";
+import { supplierName, type StockBalance, type Supplier } from "@/lib/api/stock";
 import { currentPeriod, settleKeyLabel, shiftPeriod } from "@/lib/period";
 import type { PaymentPrefill } from "@/lib/supplier-payment";
 import CustomerAvatar from "@/components/customers/customer-avatar";
 import { ConfirmLeave } from "@/components/ui/overlay";
-import ShipDateField, { stockShipDate, useShipProposals } from "@/components/delivery/ship-date-field";
+import ShipDateField, { chosenShipDate, useShipProposals } from "@/components/delivery/ship-date-field";
 
 const BOTTLE_UNIT = "ขวด";
 
@@ -283,9 +283,9 @@ export default function BillFormView({
   );
   const [note, setNote] = useState(editingBill?.note ?? prefill?.note ?? "");
   // Optional counterparty extras — prefilled from the picked customer.
-  const [shopBranch, setShopBranch] = useState(editingBill?.customerShopBranch ?? "");
-  const [phone2, setPhone2] = useState(editingBill?.customerPhone2 ?? "");
-  const [customerNote, setCustomerNote] = useState(editingBill?.customerNote ?? "");
+  const [shopBranch, setShopBranch] = useState(editingBill?.customerShopBranch ?? prefill?.shopBranch ?? "");
+  const [phone2, setPhone2] = useState(editingBill?.customerPhone2 ?? prefill?.phone2 ?? "");
+  const [customerNote, setCustomerNote] = useState(editingBill?.customerNote ?? prefill?.customerNote ?? "");
   // Receipt bills only — optional sales platform.
   const [platformTypeId, setPlatformTypeId] = useState<number | null>(
     editingBill?.platformTypeId ?? null,
@@ -741,12 +741,14 @@ export default function BillFormView({
       // ("" clears the link; dropped server-side unless the payee is a
       // supplier, which the field below only offers for).
       ...(fulfillment && !isPayment
-        ? channel === "stock"
-          ? {
-              fulfillmentType: "stock",
-              ...(editingBill ? {} : { shipDate: stockShipDate(proposals, pickedDate) }),
-            }
-          : { fulfillmentType: "supplier", fulfillmentSupplierId: Number(channel.split(":")[1]) }
+        ? {
+            ...(channel === "stock"
+              ? { fulfillmentType: "stock" as const }
+              : { fulfillmentType: "supplier" as const, fulfillmentSupplierId: Number(channel.split(":")[1]) }),
+            ...(editingBill
+              ? {}
+              : { shipDate: chosenShipDate(proposals, channel === "stock" ? "stock" : "supplier", pickedDate) }),
+          }
         : {}),
       ...(fulfillment && isPayment
         ? { settlesSupplierPeriod: isSupplierCustomer ? settlesPeriod : "" }
@@ -979,7 +981,7 @@ export default function BillFormView({
                   }}
                 >
                   <CustomerAvatar name={s.name} image={s.image} size={22} />
-                  ฝากส่ง · {s.name}
+                  ฝากส่ง · {supplierName(s)}
                 </button>
               ))}
             </div>
