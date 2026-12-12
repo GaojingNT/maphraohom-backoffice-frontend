@@ -1,6 +1,8 @@
 "use client";
 
-import { CircleAlert, Plus } from "lucide-react";
+import { CircleAlert, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import type { ShipOption } from "@/lib/api/customers";
 import { taxDigits, validTaxId, type PartyErrors, type PartyForm } from "@/lib/bill-party";
 
 type OnChange = (next: Partial<PartyForm>, field?: keyof PartyErrors) => void;
@@ -128,18 +130,38 @@ export function AddressChoices({
   );
 }
 
-// Company bills: ship to the registered address, or somewhere else.
+// Company bills: ship to the registered address, or somewhere else. Saved
+// ship-to addresses can be picked, deleted, or a new one typed and saved.
 export function ShipFields({
   party,
   errors,
   onChange,
   options,
+  onSave,
+  onDelete,
 }: {
   party: PartyForm;
   errors: PartyErrors;
   onChange: OnChange;
-  options: string[];
+  options: ShipOption[];
+  // Unset for a customer not saved yet: the address is remembered with the bill.
+  onSave?: (address: string) => Promise<void>;
+  onDelete?: (id: number) => Promise<void>;
 }) {
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const typed = party.shipAddress.trim();
+  const known = options.some((o) => o.address === typed);
+
+  async function run(job: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await job();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className={fieldClass(errors.shipAddress)}>
       <span className="mk-label">ที่อยู่จัดส่ง</span>
@@ -154,15 +176,70 @@ export function ShipFields({
       </label>
       {!party.shipSame && (
         <div className="mt-1">
-          <AddressChoices
-            options={options}
-            value={party.shipAddress}
-            onPick={(a) => onChange({ shipAddress: a }, "shipAddress")}
-            onNew={() => {
-              onChange({ shipAddress: "" }, "shipAddress");
-              requestAnimationFrame(() => document.getElementById("bill-ship-address")?.focus());
-            }}
-          />
+          <div className="mb-2 flex flex-col gap-2">
+            {options.length > 0 && <span className="mk-caption">ที่อยู่ที่บันทึกไว้ (กดเลือก)</span>}
+            {options.map((o) =>
+              confirming === o.id ? (
+                <div
+                  key={o.id}
+                  className="flex min-h-11 flex-wrap items-center gap-2 rounded-xl border border-line bg-sunken px-3 py-2"
+                >
+                  <span className="min-w-0 flex-1 text-[14px] break-words">ลบ “{o.address}” ออกจากรายการ?</span>
+                  <button
+                    type="button"
+                    className="mk-btn mk-btn--sm mk-btn--danger"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await onDelete?.(o.id);
+                        setConfirming(null);
+                        // Deleted the one in use: don't save it again with the bill.
+                        if (typed === o.address) onChange({ shipAddress: "" }, "shipAddress");
+                      })
+                    }
+                  >
+                    ลบ
+                  </button>
+                  <button type="button" className="mk-btn mk-btn--sm mk-btn--ghost" onClick={() => setConfirming(null)}>
+                    ยกเลิก
+                  </button>
+                </div>
+              ) : (
+                <div key={o.id} className="flex items-stretch gap-2">
+                  <button
+                    type="button"
+                    className="mk-chip h-auto! min-h-11 min-w-0 flex-1 justify-start rounded-xl! py-2 text-left whitespace-normal"
+                    aria-pressed={typed === o.address}
+                    onClick={() => onChange({ shipAddress: o.address }, "shipAddress")}
+                  >
+                    <span className="min-w-0 break-words">{o.address}</span>
+                  </button>
+                  {onDelete && (
+                    <button
+                      type="button"
+                      className="mk-iconbtn flex-none"
+                      aria-label={`ลบที่อยู่ ${o.address}`}
+                      onClick={() => setConfirming(o.id)}
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  )}
+                </div>
+              ),
+            )}
+            <button
+              type="button"
+              className="mk-chip h-auto! min-h-11 flex-row! items-center justify-start gap-1.5 rounded-xl! border-dashed! py-2 font-semibold"
+              aria-pressed={!known}
+              onClick={() => {
+                onChange({ shipAddress: "" }, "shipAddress");
+                requestAnimationFrame(() => document.getElementById("bill-ship-address")?.focus());
+              }}
+            >
+              <Plus size={16} className="flex-none" />
+              <span>สร้างที่อยู่ใหม่</span>
+            </button>
+          </div>
           <textarea
             id="bill-ship-address"
             aria-label="ที่อยู่จัดส่ง"
@@ -173,7 +250,18 @@ export function ShipFields({
             placeholder="บ้านเลขที่ ตำบล อำเภอ จังหวัด"
             className="mk-input"
           />
-          <div className="mk-help">ที่อยู่ใหม่จะถูกจำไว้ให้เลือกครั้งหน้า</div>
+          {typed && !known && onSave ? (
+            <button
+              type="button"
+              className="mk-btn mk-btn--outline mt-2"
+              disabled={busy}
+              onClick={() => run(() => onSave(typed))}
+            >
+              <Plus size={16} /> บันทึกเข้ารายการที่อยู่
+            </button>
+          ) : (
+            !known && <div className="mk-help">ที่อยู่ใหม่จะถูกจำไว้ตอนบันทึกบิล</div>
+          )}
         </div>
       )}
       <Err message={errors.shipAddress} />

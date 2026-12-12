@@ -36,7 +36,10 @@ import {
 } from "@/lib/api/bills";
 import {
   getCustomerAddresses,
+  createCustomerShipAddress,
+  deleteCustomerShipAddress,
   getCustomerShipAddresses,
+  type ShipOption,
   getCustomerPhones,
   searchCustomers,
   type CustomerAddressItem,
@@ -310,7 +313,7 @@ export default function BillFormView({
   const [customerNote, setCustomerNote] = useState(editingBill?.customerNote ?? prefill?.customerNote ?? "");
   // Receipt bills: general or company customer (tax ID, ship-to).
   const [party, setParty] = useState<PartyForm>(() => (editingBill ? partyFromBill(editingBill) : emptyParty()));
-  const [shipOptions, setShipOptions] = useState<string[]>([]);
+  const [shipOptions, setShipOptions] = useState<ShipOption[]>([]);
   const company = !isPayment && party.company;
   // Receipt bills only — optional sales platform.
   const [platformTypeId, setPlatformTypeId] = useState<number | null>(
@@ -490,6 +493,27 @@ export default function BillFormView({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function saveShipAddress(id: number, address: string) {
+    try {
+      const row = await createCustomerShipAddress(id, address);
+      setShipOptions((list) => [row, ...list.filter((o) => o.id !== row.id)]);
+      changeParty({ shipAddress: row.address }, "shipAddress");
+      showToast("บันทึกที่อยู่แล้ว");
+    } catch {
+      showToast("บันทึกที่อยู่ไม่สำเร็จ", "error");
+    }
+  }
+
+  async function removeShipAddress(id: number, addressId: number) {
+    try {
+      await deleteCustomerShipAddress(id, addressId);
+      setShipOptions((list) => list.filter((o) => o.id !== addressId));
+      showToast("ลบที่อยู่แล้ว");
+    } catch {
+      showToast("ลบที่อยู่ไม่สำเร็จ", "error");
+    }
+  }
 
   function handleCustomerNameChange(value: string) {
     setDirty(true);
@@ -1193,20 +1217,22 @@ export default function BillFormView({
             <label className="mk-label" htmlFor="bill-party-address">
               {company ? "ที่อยู่ตามที่จดทะเบียน" : `ที่อยู่${config.partyLabel}`} <span className="req">*</span>
             </label>
-            <AddressChoices
-              options={[...new Set(addressOptions.map((a) => a.address))]}
-              value={customerAddress}
-              onPick={(address) => {
-                setDirty(true);
-                setCustomerAddress(address);
-                clearError("customerAddress");
-              }}
-              onNew={() => {
-                setDirty(true);
-                setCustomerAddress("");
-                requestAnimationFrame(() => document.getElementById("bill-party-address")?.focus());
-              }}
-            />
+            {!company && (
+              <AddressChoices
+                options={[...new Set(addressOptions.map((a) => a.address))]}
+                value={customerAddress}
+                onPick={(address) => {
+                  setDirty(true);
+                  setCustomerAddress(address);
+                  clearError("customerAddress");
+                }}
+                onNew={() => {
+                  setDirty(true);
+                  setCustomerAddress("");
+                  requestAnimationFrame(() => document.getElementById("bill-party-address")?.focus());
+                }}
+              />
+            )}
             <textarea
               id="bill-party-address"
               value={customerAddress}
@@ -1223,7 +1249,16 @@ export default function BillFormView({
             <FieldError message={errors.customerAddress} />
           </div>
 
-          {company && <ShipFields party={party} errors={errors} onChange={changeParty} options={shipOptions} />}
+          {company && (
+            <ShipFields
+              party={party}
+              errors={errors}
+              onChange={changeParty}
+              options={shipOptions}
+              onSave={customerId == null ? undefined : (address) => saveShipAddress(customerId, address)}
+              onDelete={customerId == null ? undefined : (id) => removeShipAddress(customerId, id)}
+            />
+          )}
 
           <div className="mk-field">
             <label className="mk-label" htmlFor="bill-party-note">
