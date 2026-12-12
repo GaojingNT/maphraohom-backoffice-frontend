@@ -23,6 +23,9 @@ export interface Delivery {
   customerPhone: string;
   customerPhone2: string;
   customerNote: string;
+  // Where it goes: the bill's ship-to, else customerAddress (absent from an
+  // older backend).
+  shipAddress?: string;
   items: DeliveryItem[];
   deliveryStatus: DeliveryStatus;
   shipDate: string;

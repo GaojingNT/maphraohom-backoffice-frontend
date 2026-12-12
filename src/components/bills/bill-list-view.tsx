@@ -1542,7 +1542,9 @@ function BillRow({
           {view.showPlatform && bill.platformType && (
             <PlatformLogo platform={bill.platformType} size={20} />
           )}
-          <span className="min-w-0 truncate">{bill.customerName}</span>
+          <span className="min-w-0 truncate">
+            {bill.customerCompanyName ? bill.customerShopBranch || bill.customerCompanyName : bill.customerName}
+          </span>
         </span>
         <span className="mk-billrow__addr block">
           {view.showStore && bill.storeName ? `${bill.storeName} · ` : ""}

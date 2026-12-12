@@ -99,6 +99,9 @@ export interface BillListItem {
   receiptNo: number;
   customerName: string;
   customerAddress: string;
+  // Company customer's shop name and company name ("" / absent otherwise).
+  customerShopBranch?: string;
+  customerCompanyName?: string;
   total: string;
   itemCount: number;
   hasSlip: boolean;
@@ -240,6 +243,11 @@ export interface Bill {
   customerShopBranch?: string;
   customerPhone2?: string;
   customerNote?: string;
+  // Company customer: registered name + tax ID (both "" for a general
+  // customer); shipAddress "" = ships to customerAddress.
+  customerCompanyName?: string;
+  customerTaxId?: string;
+  shipAddress?: string;
   authorizer?: BillSigner | null;
   updatedBy?: number | null;
   deletedAt?: string | null;

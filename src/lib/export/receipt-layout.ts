@@ -25,7 +25,8 @@ export interface ReceiptText {
   customerAddress: string;
   customerName: string;
   customerPhone: string;
-  customerNote: string;
+  // Extra lines in the customer block (company details), "" = none.
+  customerExtra: string;
   itemNames: string[];
   totalWords: string;
   note: string;
@@ -60,7 +61,7 @@ export function layoutReceipt(t: ReceiptText): ReceiptPage[] {
   const party =
     42 +
     18 * lines(t.customerName, 13, 486) +
-    14.5 * (lines(t.customerAddress, 9.5, 486) + lines(t.customerPhone, 9.5, 486) + lines(t.customerNote, 9.5, 486));
+    14.5 * (lines(t.customerAddress, 9.5, 486) + lines(t.customerPhone, 9.5, 486) + lines(t.customerExtra, 9.5, 486));
   const totals =
     16 + Math.max(130, 52 + 16.5 * lines(t.totalWords, 11, 382) + 13.5 * lines(t.note, 9, 382));
   const rows = t.itemNames.map((name) => 15 + 14 * Math.max(1, lines(name, 10, 384)));
