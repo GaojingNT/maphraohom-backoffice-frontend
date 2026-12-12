@@ -129,11 +129,33 @@ export async function getCustomerAddresses(
 
 // Where a company customer's goods were sent before (other than the bill
 // address), most recent first.
-export async function getCustomerShipAddresses(id: number): Promise<string[]> {
+export interface ShipOption {
+  id: number;
+  address: string;
+}
+
+// Saved ship-to addresses, most recent first.
+export async function getCustomerShipAddresses(id: number): Promise<ShipOption[]> {
   const res = await apiFetch(`/customers/${id}/ship-addresses`, { cache: "no-store" });
   if (!res.ok) throw new Error(`GET /customers/${id}/ship-addresses failed with status ${res.status}`);
-  const rows: { address: string }[] = await res.json();
-  return rows.map((r) => r.address);
+  return res.json();
+}
+
+export async function createCustomerShipAddress(id: number, address: string): Promise<ShipOption> {
+  const res = await apiFetch(`/customers/${id}/ship-addresses`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ address }),
+  });
+  if (!res.ok) throw new Error(`POST /customers/${id}/ship-addresses failed with status ${res.status}`);
+  return res.json();
+}
+
+export async function deleteCustomerShipAddress(id: number, addressId: number): Promise<void> {
+  const res = await apiFetch(`/customers/${id}/ship-addresses/${addressId}`, { method: "DELETE" });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`DELETE /customers/${id}/ship-addresses/${addressId} failed with status ${res.status}`);
+  }
 }
 
 // Ordered default-first by the backend, so [0] is the phone to prefill.
