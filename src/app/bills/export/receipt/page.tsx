@@ -13,6 +13,7 @@ import {
   formatQuantityByUnit,
 } from "@/lib/format";
 import { toNumber } from "@/lib/money";
+import { formatTaxId } from "@/lib/bill-party";
 import { BILL_TYPE_CONFIG } from "@/lib/bill-type";
 import { approvalOf, type Bill } from "@/lib/types";
 
@@ -51,6 +52,8 @@ export default async function ExportReceiptPage({
     const itemsTotal = b.items.reduce((a, it) => a + toNumber(it.subtotal), 0);
     const totalWords = ThaiBahtText(Math.round(toNumber(b.total)));
     const slipUrls = billSlips(b).map((s) => s.url);
+    // Company customer: billed to the company, the shop and receiver below.
+    const company = !!b.customerTaxId;
     return {
       id: b.id,
       config,
@@ -58,10 +61,15 @@ export default async function ExportReceiptPage({
       // the next page instead of being cut off.
       pages: layoutReceipt({
         storeAddress: b.storeAddress || "",
-        customerName: [b.customerName, b.customerShopBranch].filter(Boolean).join(" "),
+        customerName: company ? b.customerCompanyName! : [b.customerName, b.customerShopBranch].filter(Boolean).join(" "),
         customerAddress: b.customerAddress,
         customerPhone: [b.customerPhone, b.customerPhone2].filter(Boolean).join(" / "),
-        customerNote: b.customerNote?.trim() ? `หมายเหตุ: ${b.customerNote.trim()}` : "",
+        // Company lines under the name. The customer note isn't printed.
+        customerExtra: company
+          ? [b.customerShopBranch, `เลขประจำตัวผู้เสียภาษี ${formatTaxId(b.customerTaxId!)}`, b.shipAddress && `ส่งที่: ${b.shipAddress}`]
+              .filter(Boolean)
+              .join("\n")
+          : "",
         itemNames: b.items.map((it) => it.productName),
         totalWords,
         note: b.note?.trim() ? `หมายเหตุ: ${b.note.trim()}` : "",
@@ -81,7 +89,9 @@ export default async function ExportReceiptPage({
       customerPhone: b.customerPhone,
       customerShopBranch: b.customerShopBranch?.trim() ?? "",
       customerPhone2: b.customerPhone2?.trim() ?? "",
-      customerNote: b.customerNote?.trim() ?? "",
+      companyName: company ? (b.customerCompanyName ?? "") : "",
+      taxIdLabel: company ? formatTaxId(b.customerTaxId!) : "",
+      shipAddress: company ? (b.shipAddress?.trim() ?? "") : "",
       items: b.items.map((it, i) => ({
         id: it.id,
         no: String(i + 1).padStart(2, "0"),
@@ -272,25 +282,40 @@ export default async function ExportReceiptPage({
                             <div className="font-num text-[8.5px] leading-none tracking-[.16em] text-[#6b746d] uppercase">
                               {rc.config.counterpartyHeading}
                             </div>
-                            <div className="mt-[7px] text-[13px] leading-[1.35] font-bold">
-                              {rc.customerName}
-                              {rc.customerShopBranch && (
-                                <span className="ml-1.5 text-[10.5px] font-semibold text-[#4a544d]">
-                                  ({rc.customerShopBranch})
-                                </span>
-                              )}
-                            </div>
+                            {rc.companyName ? (
+                              <>
+                                <div className="mt-[7px] text-[13px] leading-[1.35] font-bold">{rc.companyName}</div>
+                                {rc.customerShopBranch && (
+                                  <div className="mt-0.5 text-[10.5px] leading-[1.4] font-semibold text-[#4a544d]">
+                                    {rc.customerShopBranch}
+                                  </div>
+                                )}
+                                <div className="font-num mt-0.5 text-[9.5px] leading-[1.5] text-[#4a544d]">
+                                  เลขประจำตัวผู้เสียภาษี {rc.taxIdLabel}
+                                </div>
+                              </>
+                            ) : (
+                              <div className="mt-[7px] text-[13px] leading-[1.35] font-bold">
+                                {rc.customerName}
+                                {rc.customerShopBranch && (
+                                  <span className="ml-1.5 text-[10.5px] font-semibold text-[#4a544d]">
+                                    ({rc.customerShopBranch})
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             <div className="mt-1 text-[9.5px] leading-[1.5] text-[#4a544d]">
                               {rc.customerAddress}
                             </div>
-                            {(rc.customerPhone || rc.customerPhone2) && (
+                            {(rc.customerPhone || rc.customerPhone2 || rc.companyName) && (
                               <div className="font-num mt-0.5 text-[9.5px] leading-[1.5] text-[#4a544d]">
-                                โทร {[rc.customerPhone, rc.customerPhone2].filter(Boolean).join(" / ")}
+                                {rc.companyName && <>ผู้ติดต่อ {rc.customerName}{(rc.customerPhone || rc.customerPhone2) && " · "}</>}
+                                {(rc.customerPhone || rc.customerPhone2) && <>โทร {[rc.customerPhone, rc.customerPhone2].filter(Boolean).join(" / ")}</>}
                               </div>
                             )}
-                            {rc.customerNote && (
-                              <div className="mt-0.5 text-[9.5px] leading-[1.5] whitespace-pre-line text-[#4a544d]">
-                                หมายเหตุ: {rc.customerNote}
+                            {rc.shipAddress && (
+                              <div className="mt-0.5 text-[9.5px] leading-[1.5] text-[#4a544d]">
+                                <b>ส่งที่:</b> {rc.shipAddress}
                               </div>
                             )}
                           </div>

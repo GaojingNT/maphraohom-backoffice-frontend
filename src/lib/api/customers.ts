@@ -13,6 +13,10 @@ export interface CustomerListItem {
   shopBranch?: string;
   phone2?: string;
   note?: string;
+  // Company customer (taxId set): registered name and 13-digit tax ID from
+  // their latest company bill. "" = a general customer.
+  companyName?: string;
+  taxId?: string;
 }
 
 export interface CustomerDetail extends CustomerListItem {
@@ -121,6 +125,15 @@ export async function getCustomerAddresses(
     );
   }
   return res.json();
+}
+
+// Where a company customer's goods were sent before (other than the bill
+// address), most recent first.
+export async function getCustomerShipAddresses(id: number): Promise<string[]> {
+  const res = await apiFetch(`/customers/${id}/ship-addresses`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`GET /customers/${id}/ship-addresses failed with status ${res.status}`);
+  const rows: { address: string }[] = await res.json();
+  return rows.map((r) => r.address);
 }
 
 // Ordered default-first by the backend, so [0] is the phone to prefill.

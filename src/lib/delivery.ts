@@ -112,7 +112,7 @@ export function deliveryListText(list: Delivery[], day: string, today: string, c
         d.customerNote.trim() && `หมายเหตุ: ${d.customerNote.trim()}`,
         d.customerShopBranch.trim(),
         d.customerName.trim(),
-        d.customerAddress.trim(),
+        (d.shipAddress || d.customerAddress).trim(),
         d.customerPhone.trim(),
         d.customerPhone2.trim(),
       ].filter(Boolean),

@@ -31,6 +31,7 @@ import {
   formatQuantity,
   formatQuantityByUnit,
 } from "@/lib/format";
+import { formatTaxId } from "@/lib/bill-party";
 import { toNumber } from "@/lib/money";
 import {
   detectInAppBrowser,
@@ -539,6 +540,14 @@ export default function BillDetailView({
           {bill.customerShopBranch && (
             <div className="mt-1 text-[14px] font-semibold">{bill.customerShopBranch}</div>
           )}
+          {bill.customerTaxId && (
+            <div className="mt-2 rounded-(--radius-md) bg-sunken p-3 text-[14px] leading-[21px]">
+              <span className="mk-caption block">ออกบิลในนามบริษัท</span>
+              <b>{bill.customerCompanyName}</b>
+              <div className="num">เลขประจำตัวผู้เสียภาษี {formatTaxId(bill.customerTaxId)}</div>
+              <div className="mk-caption mt-1">ผู้รับของ {bill.customerName}</div>
+            </div>
+          )}
           {bill.customerAddress && (
             <div className="mt-2 flex items-start gap-3">
               <div className="min-w-0 flex-1 text-[14px] leading-[21px]">
@@ -552,6 +561,12 @@ export default function BillDetailView({
               >
                 <Copy size={18} />
               </button>
+            </div>
+          )}
+          {bill.shipAddress && (
+            <div className="mt-2 text-[14px] leading-[21px]">
+              <span className="mk-caption block">ส่งที่</span>
+              {bill.shipAddress}
             </div>
           )}
           {bill.customerPhone ? (

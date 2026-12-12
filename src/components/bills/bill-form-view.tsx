@@ -12,6 +12,21 @@ import {
   Upload,
 } from "lucide-react";
 import {
+  AddressChoices,
+  CompanyFields,
+  CustomerTypeChips,
+  ShipFields,
+} from "@/components/bills/bill-party-fields";
+import {
+  emptyParty,
+  partyFromBill,
+  partyPayload,
+  partyServerError,
+  validateParty,
+  type PartyErrors,
+  type PartyForm,
+} from "@/lib/bill-party";
+import {
   ApiError,
   addSlip,
   createBill,
@@ -21,6 +36,7 @@ import {
 } from "@/lib/api/bills";
 import {
   getCustomerAddresses,
+  getCustomerShipAddresses,
   getCustomerPhones,
   searchCustomers,
   type CustomerAddressItem,
@@ -71,7 +87,7 @@ interface FormItem {
   price: string;
 }
 
-interface FormErrors {
+interface FormErrors extends PartyErrors {
   storeId?: string;
   customerName?: string;
   customerAddress?: string;
@@ -109,6 +125,9 @@ function hasErrors(errors: FormErrors): boolean {
     !!errors.discount ||
     !!errors.shippingFee ||
     !!errors.itemsList ||
+    !!errors.companyName ||
+    !!errors.taxId ||
+    !!errors.shipAddress ||
     Object.keys(errors.items).length > 0
   );
 }
@@ -178,6 +197,9 @@ function applyServerFieldErrors(
       next.settlesPeriod = "ผูกเดือนได้เฉพาะบิลจ่ายเงินให้ผู้รับฝากส่ง";
     } else if (err.field === "note") {
       next.note = "หมายเหตุยาวเกิน 500 ตัวอักษร";
+    } else {
+      const party = partyServerError(err.field);
+      if (party) next[party[0]] = party[1];
     }
   }
   return next;
@@ -286,6 +308,10 @@ export default function BillFormView({
   const [shopBranch, setShopBranch] = useState(editingBill?.customerShopBranch ?? prefill?.shopBranch ?? "");
   const [phone2, setPhone2] = useState(editingBill?.customerPhone2 ?? prefill?.phone2 ?? "");
   const [customerNote, setCustomerNote] = useState(editingBill?.customerNote ?? prefill?.customerNote ?? "");
+  // Receipt bills: general or company customer (tax ID, ship-to).
+  const [party, setParty] = useState<PartyForm>(() => (editingBill ? partyFromBill(editingBill) : emptyParty()));
+  const [shipOptions, setShipOptions] = useState<string[]>([]);
+  const company = !isPayment && party.company;
   // Receipt bills only — optional sales platform.
   const [platformTypeId, setPlatformTypeId] = useState<number | null>(
     editingBill?.platformTypeId ?? null,
@@ -442,6 +468,29 @@ export default function BillFormView({
     clearError("storeId");
   }
 
+  function changeParty(next: Partial<PartyForm>, field?: keyof PartyErrors) {
+    setDirty(true);
+    setParty((p) => ({ ...p, ...next }));
+    if (field) clearError(field);
+    if (next.company === false) {
+      clearError("companyName");
+      clearError("taxId");
+      clearError("shipAddress");
+    }
+  }
+
+  // Editing: offer the customer's saved addresses (and ship-to addresses for
+  // a company bill) without touching the bill's own values.
+  useEffect(() => {
+    const id = editingBill?.customerId;
+    if (!id) return;
+    getCustomerAddresses(id).then(setAddressOptions).catch(() => {});
+    if (editingBill.customerTaxId && editingBill.type !== "payment") {
+      getCustomerShipAddresses(id).then(setShipOptions).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function handleCustomerNameChange(value: string) {
     setDirty(true);
     setCustomerName(value);
@@ -458,6 +507,15 @@ export default function BillFormView({
     setShopBranch(customer.shopBranch ?? "");
     setPhone2(customer.phone2 ?? "");
     setCustomerNote(customer.note ?? "");
+    setParty(
+      customer.taxId
+        ? { company: true, companyName: customer.companyName ?? "", taxId: customer.taxId, shipSame: true, shipAddress: "" }
+        : emptyParty(),
+    );
+    setShipOptions([]);
+    if (customer.taxId && !isPayment) {
+      getCustomerShipAddresses(customer.id).then(setShipOptions).catch(() => {});
+    }
     setShowCustomerSuggestions(false);
     setCustomerSuggestions([]);
     setAddressOptions([]);
@@ -652,6 +710,7 @@ export default function BillFormView({
       next.customerName = `กรอกชื่อ${config.partyLabel}`;
     if (!customerAddress.trim())
       next.customerAddress = `กรอกที่อยู่${config.partyLabel}`;
+    if (!isPayment) Object.assign(next, validateParty(party));
     if (items.length === 0) next.itemsList = "ต้องมีสินค้าอย่างน้อย 1 รายการ";
     if (toNumber(discount) < 0) next.discount = "ส่วนลดต้องไม่ติดลบ";
     if (toNumber(shippingFee) < 0) next.shippingFee = "ค่าส่งต้องไม่ติดลบ";
@@ -731,6 +790,7 @@ export default function BillFormView({
       customerShopBranch: shopBranch.trim(),
       customerPhone2: phone2.trim(),
       customerNote: customerNote.trim(),
+      ...partyPayload(party, isPayment),
       discount: discount || "0",
       shippingFee: shippingFee || "0",
       items: itemInputs,
@@ -1021,11 +1081,12 @@ export default function BillFormView({
 
         <h2 className="mk-title mt-6 mb-2">{config.partyLabel}</h2>
         <div className="mk-card mk-card__pad">
+          {!isPayment && <CustomerTypeChips company={party.company} onChange={changeParty} />}
           <div
             className={`${fieldClass(errors.customerName || errors.customerId)} relative`}
           >
             <label className="mk-label" htmlFor="bill-party-name">
-              ชื่อ{config.partyLabel} <span className="req">*</span>
+              {company ? "ชื่อผู้รับของ" : `ชื่อ${config.partyLabel}`} <span className="req">*</span>
             </label>
             <input
               id="bill-party-name"
@@ -1042,10 +1103,11 @@ export default function BillFormView({
                   120,
                 );
               }}
-              placeholder="เช่น ร้านขนมป้ามาลี"
+              placeholder={company ? "เช่น คุณนิด" : "เช่น ร้านขนมป้ามาลี"}
               autoComplete="off"
               className="mk-input"
             />
+            {company && <div className="mk-help">คนที่รับของ ขึ้นในข้อความส่งของ และเป็นผู้ติดต่อบนใบเสร็จ</div>}
             {showCustomerSuggestions && customerSuggestions.length > 0 && (
               <div className="mk-ac">
                 {customerSuggestions.map((c) => (
@@ -1108,7 +1170,7 @@ export default function BillFormView({
 
           <div className="mk-field">
             <label className="mk-label" htmlFor="bill-party-shop">
-              ชื่อร้าน-สาขา <span className="opt">(ไม่บังคับ · ไม่มีก็เว้นว่าง)</span>
+              {company ? "ชื่อร้าน" : "ชื่อร้าน-สาขา"} <span className="opt">(ไม่บังคับ · ไม่มีก็เว้นว่าง)</span>
             </label>
             <input
               id="bill-party-shop"
@@ -1122,36 +1184,29 @@ export default function BillFormView({
               autoComplete="off"
               className="mk-input"
             />
+            {company && <div className="mk-help">ขึ้นในรายการบิล รอบส่ง และพิมพ์บนใบเสร็จใต้ชื่อบริษัท</div>}
           </div>
+
+          {company && <CompanyFields party={party} errors={errors} onChange={changeParty} />}
 
           <div className={fieldClass(errors.customerAddress)}>
             <label className="mk-label" htmlFor="bill-party-address">
-              ที่อยู่{config.partyLabel} <span className="req">*</span>
+              {company ? "ที่อยู่ตามที่จดทะเบียน" : `ที่อยู่${config.partyLabel}`} <span className="req">*</span>
             </label>
-            {addressOptions.length > 1 && (
-              <div className="mk-chips mb-2">
-                {addressOptions.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="mk-chip mk-chip--sm max-w-[250px]"
-                    aria-pressed={customerAddress === a.address}
-                    onClick={() => {
-                      setDirty(true);
-                      setCustomerAddress(a.address);
-                      clearError("customerAddress");
-                    }}
-                  >
-                    <span className="truncate">{a.address}</span>
-                    {a.isDefault && (
-                      <span className="mk-badge mk-badge--default">
-                        ค่าเริ่มต้น
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+            <AddressChoices
+              options={[...new Set(addressOptions.map((a) => a.address))]}
+              value={customerAddress}
+              onPick={(address) => {
+                setDirty(true);
+                setCustomerAddress(address);
+                clearError("customerAddress");
+              }}
+              onNew={() => {
+                setDirty(true);
+                setCustomerAddress("");
+                requestAnimationFrame(() => document.getElementById("bill-party-address")?.focus());
+              }}
+            />
             <textarea
               id="bill-party-address"
               value={customerAddress}
@@ -1164,8 +1219,11 @@ export default function BillFormView({
               placeholder="บ้านเลขที่ ตำบล อำเภอ จังหวัด"
               className="mk-input"
             />
+            {company && <div className="mk-help">พิมพ์บนใบเสร็จ</div>}
             <FieldError message={errors.customerAddress} />
           </div>
+
+          {company && <ShipFields party={party} errors={errors} onChange={changeParty} options={shipOptions} />}
 
           <div className="mk-field">
             <label className="mk-label" htmlFor="bill-party-phone">
