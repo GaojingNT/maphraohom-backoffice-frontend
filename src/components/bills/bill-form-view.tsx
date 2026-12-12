@@ -1226,6 +1226,25 @@ export default function BillFormView({
           {company && <ShipFields party={party} errors={errors} onChange={changeParty} options={shipOptions} />}
 
           <div className="mk-field">
+            <label className="mk-label" htmlFor="bill-party-note">
+              หมายเหตุการจัดส่ง <span className="opt">(ไม่บังคับ)</span>
+            </label>
+            <textarea
+              id="bill-party-note"
+              value={customerNote}
+              maxLength={500}
+              onChange={(e) => {
+                setDirty(true);
+                setCustomerNote(e.target.value);
+              }}
+              rows={2}
+              placeholder="เช่น ขนส่ง จุดวางของ"
+              className="mk-input"
+            />
+            <div className="mk-help">จำไว้กับ{config.partyLabel}รายนี้ ครั้งหน้าจะเติมให้อัตโนมัติ</div>
+          </div>
+
+          <div className="mk-field">
             <label className="mk-label" htmlFor="bill-party-phone">
               เบอร์โทรศัพท์{config.partyLabel}{" "}
               <span className="opt">(ไม่บังคับ)</span>
@@ -1288,24 +1307,6 @@ export default function BillFormView({
             />
           </div>
 
-          <div className="mk-field">
-            <label className="mk-label" htmlFor="bill-party-note">
-              หมายเหตุ{config.partyLabel} <span className="opt">(ไม่บังคับ)</span>
-            </label>
-            <textarea
-              id="bill-party-note"
-              value={customerNote}
-              maxLength={500}
-              onChange={(e) => {
-                setDirty(true);
-                setCustomerNote(e.target.value);
-              }}
-              rows={2}
-              placeholder="เช่น ขนส่ง จุดวางของ"
-              className="mk-input"
-            />
-            <div className="mk-help">จำไว้กับ{config.partyLabel}รายนี้ ครั้งหน้าจะเติมให้อัตโนมัติ</div>
-          </div>
         </div>
 
         {/* Items */}

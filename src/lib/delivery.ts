@@ -108,8 +108,9 @@ export function deliveryListText(list: Delivery[], day: string, today: string, c
       `รายการ ${i + 1}`,
       ...d.items.map((it) => `${it.productName} | ${formatQuantity(it.quantity, copyUnit(it.unit))}`),
       "",
+      // The note stands apart: a blank line before the name.
+      ...(d.customerNote.trim() ? [`หมายเหตุ: ${d.customerNote.trim()}`, ""] : []),
       ...[
-        d.customerNote.trim() && `หมายเหตุ: ${d.customerNote.trim()}`,
         d.customerShopBranch.trim(),
         d.customerName.trim(),
         (d.shipAddress || d.customerAddress).trim(),
