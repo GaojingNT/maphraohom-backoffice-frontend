@@ -1,7 +1,7 @@
 "use client";
 
 import { supplierName } from "@/lib/api/stock";
-import { startTransition, useMemo, useOptimistic, useState } from "react";
+import { startTransition, useMemo, useOptimistic, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -42,6 +42,7 @@ import {
 } from "@/lib/types";
 import { Sheet } from "@/components/ui/overlay";
 import BillTypeSheet from "@/components/bills/bill-type-sheet";
+import BillActionsSheet from "@/components/bills/bill-actions-sheet";
 import PlatformLogo from "@/components/bills/platform-logo";
 
 const PAGE_SIZE = 8;
@@ -265,6 +266,8 @@ export default function BillListView({
   // Holds the bill itself, not just `true`: switching store refetches
   // `bills`, and bills picked under another store must still export.
   const [selected, setSelected] = useState<Record<number, BillListItem>>({});
+  // The bill whose quick-actions sheet is open (long press / right click).
+  const [menuBill, setMenuBill] = useState<BillListItem | null>(null);
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
 
   const base = useMemo(
@@ -1120,6 +1123,7 @@ export default function BillListView({
                       selectMode={selectMode}
                       selected={!!selected[bill.id]}
                       onToggle={() => toggleSelected(bill)}
+                      onMenu={() => setMenuBill(bill)}
                       view={view}
                     />
                   ))}
@@ -1458,6 +1462,18 @@ export default function BillListView({
         </button>
       </Sheet>
 
+      {menuBill && (
+        <BillActionsSheet
+          bill={menuBill}
+          onClose={() => setMenuBill(null)}
+          onSelectMany={() => {
+            setSelectMode(true);
+            setExportSheetOpen(false);
+            setSelected({ [menuBill.id]: menuBill });
+          }}
+        />
+      )}
+
       <BillTypeSheet
         open={typeSheetOpen}
         onClose={() => setTypeSheetOpen(false)}
@@ -1472,14 +1488,17 @@ function BillRow({
   selectMode,
   selected,
   onToggle,
+  onMenu,
   view,
 }: {
   bill: BillListItem;
   selectMode: boolean;
   selected: boolean;
   onToggle: () => void;
+  onMenu: () => void;
   view: BillListViewOptions;
 }) {
+  const press = useLongPress(onMenu);
   const config = BILL_TYPE_CONFIG[bill.type];
   const Arrow = bill.type === "receipt" ? ArrowDown : ArrowUp;
   const className = `mk-billrow ${config.theme} ${selectMode && selected ? "is-selected" : ""}`;
@@ -1578,8 +1597,59 @@ function BillRow({
       {content}
     </button>
   ) : (
-    <Link href={`/bills/${bill.id}`} className={className}>
+    <Link href={`/bills/${bill.id}`} className={`${className} select-none [-webkit-touch-callout:none]`} {...press}>
       {content}
     </Link>
   );
+}
+
+// Long press (about half a second, finger kept still) or right click opens
+// the row's quick actions instead of following the link.
+const LONG_PRESS_MS = 500;
+const MOVE_TOLERANCE = 10;
+
+function useLongPress(onLongPress: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    start.current = null;
+  };
+
+  return {
+    onPointerDown(e: React.PointerEvent) {
+      if (e.button !== 0) return;
+      fired.current = false;
+      start.current = { x: e.clientX, y: e.clientY };
+      timer.current = setTimeout(() => {
+        fired.current = true;
+        timer.current = null;
+        navigator.vibrate?.(10);
+        onLongPress();
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove(e: React.PointerEvent) {
+      const s = start.current;
+      if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > MOVE_TOLERANCE) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onPointerLeave: cancel,
+    onClick(e: React.MouseEvent) {
+      // The press already opened the menu: don't also open the bill.
+      if (fired.current) {
+        e.preventDefault();
+        fired.current = false;
+      }
+    },
+    onContextMenu(e: React.MouseEvent) {
+      e.preventDefault();
+      cancel();
+      fired.current = false;
+      onLongPress();
+    },
+  };
 }

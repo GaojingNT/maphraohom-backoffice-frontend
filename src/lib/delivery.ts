@@ -98,26 +98,40 @@ function copyUnit(unit: string): string {
   return unit === "กก" ? unitLabel("กก.") : unitLabel(unit);
 }
 
+// What one bill's delivery block needs — a Delivery or a full Bill.
+export interface DeliveryCopySource {
+  items: { productName: string; quantity: string; unit: string }[];
+  customerNote?: string;
+  customerShopBranch?: string;
+  customerName: string;
+  customerAddress: string;
+  shipAddress?: string;
+  customerPhone?: string;
+  customerPhone2?: string;
+}
+
+// One bill as packing text: items, the note set apart by blank lines, then
+// shop, receiver, ship-to address and phones. Empty lines are left out.
+export function deliveryBlock(d: DeliveryCopySource): string {
+  const t = (v?: string) => (v ?? "").trim();
+  return [
+    ...d.items.map((it) => `${it.productName} | ${formatQuantity(it.quantity, copyUnit(it.unit))}`),
+    "",
+    ...(t(d.customerNote) ? [`หมายเหตุ: ${t(d.customerNote)}`, ""] : []),
+    ...[
+      t(d.customerShopBranch),
+      t(d.customerName),
+      t(d.shipAddress) || t(d.customerAddress),
+      t(d.customerPhone),
+      t(d.customerPhone2),
+    ].filter(Boolean),
+  ].join("\n");
+}
+
 // The packing list as plain text, to paste into a chat with whoever packs
-// (the warehouse or the supplier). Empty lines of a bill are left out.
+// (the warehouse or the supplier).
 export function deliveryListText(list: Delivery[], day: string, today: string, channelLabel: string): string {
   const head = `รายการส่ง${day === today ? "วันนี้" : ""} ${dayShort(day)} ${channelLabel}`;
-  const blocks = list.map((d, i) =>
-    [
-      SEPARATOR,
-      `รายการ ${i + 1}`,
-      ...d.items.map((it) => `${it.productName} | ${formatQuantity(it.quantity, copyUnit(it.unit))}`),
-      "",
-      // The note stands apart: a blank line before the name.
-      ...(d.customerNote.trim() ? [`หมายเหตุ: ${d.customerNote.trim()}`, ""] : []),
-      ...[
-        d.customerShopBranch.trim(),
-        d.customerName.trim(),
-        (d.shipAddress || d.customerAddress).trim(),
-        d.customerPhone.trim(),
-        d.customerPhone2.trim(),
-      ].filter(Boolean),
-    ].join("\n"),
-  );
+  const blocks = list.map((d, i) => [SEPARATOR, `รายการ ${i + 1}`, deliveryBlock(d)].join("\n"));
   return `${head}\n${blocks.join("\n\n")}`;
 }
