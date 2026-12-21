@@ -32,6 +32,7 @@ import {
   formatQuantityByUnit,
 } from "@/lib/format";
 import { formatTaxId } from "@/lib/bill-party";
+import { deliveryBlock } from "@/lib/delivery";
 import { toNumber } from "@/lib/money";
 import {
   detectInAppBrowser,
@@ -234,6 +235,13 @@ export default function BillDetailView({
       (await copyText(window.location.href))
         ? "คัดลอกลิงก์บิลแล้ว"
         : "คัดลอกลิงก์ไม่สำเร็จ",
+      "info",
+    );
+  }
+
+  async function handleCopyDelivery() {
+    showToast(
+      (await copyText(deliveryBlock(bill))) ? "คัดลอกข้อความส่งของแล้ว" : "คัดลอกไม่สำเร็จ",
       "info",
     );
   }
@@ -590,6 +598,16 @@ export default function BillDetailView({
               <span className="num">{bill.customerPhone2}</span>
               <span className="mk-caption ml-auto">เบอร์สำรอง</span>
             </a>
+          )}
+          {bill.type === "receipt" && !bill.deletedAt && (
+            <button
+              type="button"
+              onClick={handleCopyDelivery}
+              className="mk-btn mk-btn--outline mk-btn--block mt-2 justify-start!"
+            >
+              <Copy />
+              คัดลอกข้อความส่งของ
+            </button>
           )}
           {bill.customerNote && (
             <div className="mt-2.5 rounded-(--radius-md) bg-sand-100 p-3 text-[14px] leading-[22px] whitespace-pre-line">
